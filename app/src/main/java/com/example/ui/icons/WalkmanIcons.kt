@@ -342,6 +342,14 @@ object WalkmanIcons {
         }
     }
 
+    val Info: ImageVector by lazy {
+        icon("WalkmanIcons.Info") {
+            moveTo(12f, 2f); curveTo(6.48f, 2f, 2f, 6.48f, 2f, 12f); reflectiveCurveToRelative(4.48f, 10f, 10f, 10f); reflectiveCurveToRelative(10f, -4.48f, 10f, -10f); reflectiveCurveTo(17.52f, 2f, 12f, 2f); close()
+            moveTo(13f, 17f); horizontalLineToRelative(-2f); verticalLineToRelative(-6f); horizontalLineToRelative(2f); verticalLineToRelative(6f); close()
+            moveTo(13f, 9f); horizontalLineToRelative(-2f); verticalLineTo(7f); horizontalLineToRelative(2f); verticalLineToRelative(2f); close()
+        }
+    }
+
     val CleaningServices: ImageVector by lazy {
         icon("WalkmanIcons.CleaningServices") {
             moveTo(16f, 11f); horizontalLineToRelative(-1f); verticalLineTo(3f); curveToRelative(0f, -1.1f, -0.9f, -2f, -2f, -2f); horizontalLineToRelative(-2f); curveToRelative(-1.1f, 0f, -2f, 0.9f, -2f, 2f); verticalLineToRelative(8f); horizontalLineTo(8f); curveToRelative(-2.76f, 0f, -5f, 2.24f, -5f, 5f); verticalLineToRelative(7f); horizontalLineToRelative(18f); verticalLineToRelative(-7f); curveToRelative(0f, -2.76f, -2.24f, -5f, -5f, -5f); close()

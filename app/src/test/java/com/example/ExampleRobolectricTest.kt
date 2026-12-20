@@ -154,6 +154,7 @@ class ExampleRobolectricTest {
     val manager = com.example.viewmodel.PlaybackQueueWindowManager()
     val built = manager.buildMediaItem(track)
     // Simulate Media3 MediaController -> MediaSession Binder IPC serialization, which strips localConfiguration!
+    @Suppress("DEPRECATION")
     val ipcRoundTripped = androidx.media3.common.MediaItem.fromBundle(built.toBundle())
     org.junit.Assert.assertNull(ipcRoundTripped.localConfiguration)
     val resolved = com.example.audio.CyberPlaybackService.resolveMediaItem(ipcRoundTripped)

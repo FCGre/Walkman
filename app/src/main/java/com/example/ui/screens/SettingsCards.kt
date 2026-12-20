@@ -28,12 +28,15 @@ import com.example.R
 import com.example.audio.AudioEngineBus
 import com.example.audio.DolbySpatialManager
 import com.example.audio.WalkmanSfxEngine
+import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Slider
 import androidx.compose.material3.SliderDefaults
 import androidx.compose.material3.Switch
 import androidx.compose.material3.SwitchDefaults
 import androidx.compose.material3.Text
+import com.example.viewmodel.ReplayGainScanProgress
+import com.example.ui.components.CyberTacticalButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -165,14 +168,14 @@ internal fun SettingsProHapticsCard(
                 )
                 Column(modifier = Modifier.weight(1f)) {
                     Text(
-                        text = "PRO HAPTIC ENGINE",
+                        text = stringResource(R.string.settings_haptic_title),
                         style = MaterialTheme.typography.titleMedium,
                         color = if (isActive) CyberYellow else BoneWhite,
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis
                     )
                     Text(
-                        text = "Hardware primitives, rotary detents & heartbeat",
+                        text = stringResource(R.string.settings_haptic_sub),
                         style = MaterialTheme.typography.bodySmall,
                         color = MutedSteel,
                         maxLines = 1,
@@ -229,7 +232,7 @@ internal fun SettingsProHapticsCard(
                     verticalAlignment = Alignment.CenterVertically
                 ) {
                     Text(
-                        text = "TEST",
+                        text = stringResource(R.string.settings_btn_test),
                         style = MaterialTheme.typography.labelSmall.copy(fontSize = 9.5.sp),
                         color = MutedSteel,
                         maxLines = 1,
@@ -324,7 +327,7 @@ internal fun SettingsMechanicalSfxCard(
                     verticalAlignment = Alignment.CenterVertically
                 ) {
                     Text(
-                        text = "SFX",
+                        text = stringResource(R.string.settings_badge_sfx),
                         style = MaterialTheme.typography.labelSmall.copy(fontSize = 9.5.sp),
                         color = MutedSteel,
                         maxLines = 1,
@@ -423,7 +426,7 @@ internal fun SettingsHeadsetAndSeekCard(
                     modifier = Modifier.size(18.dp)
                 )
                 Text(
-                    text = "HEADSET & SESSION",
+                    text = stringResource(R.string.settings_headset_title),
                     style = MaterialTheme.typography.titleMedium,
                     color = NeonCyan,
                     maxLines = 1,
@@ -471,7 +474,7 @@ internal fun SettingsHeadsetAndSeekCard(
 
             Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
                 Text(
-                    text = "QUICK SEEK STEP",
+                    text = stringResource(R.string.settings_quick_seek),
                     style = MaterialTheme.typography.labelMedium,
                     color = BoneWhite
                 )
@@ -531,7 +534,10 @@ internal fun SettingsOutputAndLoudnessCard(
     onToggleLossyHeadroomGuard: () -> Unit,
     onToggleFloatOutput: () -> Unit,
     onToggleUsbDacDirectRate: () -> Unit,
-    onToggleDolbyAtmos: () -> Unit = {}
+    onToggleDolbyAtmos: () -> Unit = {},
+    replayGainScanProgressFlow: StateFlow<ReplayGainScanProgress>? = null,
+    onStartReplayGainScan: () -> Unit = {},
+    onCancelReplayGainScan: () -> Unit = {}
 ) {
     val context = LocalContext.current
     val haptics = rememberCyberHaptics()
@@ -559,7 +565,7 @@ internal fun SettingsOutputAndLoudnessCard(
                     verticalArrangement = Arrangement.spacedBy(4.dp)
                 ) {
                     Text(
-                        text = "AUTO DEVICE EQ",
+                        text = stringResource(R.string.settings_auto_eq_title),
                         style = MaterialTheme.typography.titleMedium,
                         color = BoneWhite,
                         maxLines = 1,
@@ -575,7 +581,7 @@ internal fun SettingsOutputAndLoudnessCard(
                             filled = true
                         )
                         Text(
-                            text = "Saves EQ per output",
+                            text = stringResource(R.string.settings_auto_eq_sub),
                             style = MaterialTheme.typography.bodySmall,
                             color = MutedSteel,
                             maxLines = 1,
@@ -608,7 +614,7 @@ internal fun SettingsOutputAndLoudnessCard(
                     verticalArrangement = Arrangement.spacedBy(4.dp)
                 ) {
                     Text(
-                        text = "REPLAYGAIN",
+                        text = stringResource(R.string.settings_rg_title),
                         style = MaterialTheme.typography.titleMedium,
                         color = if (dspConfig.replayGainEnabled) CyberYellow else BoneWhite,
                         maxLines = 1,
@@ -625,7 +631,7 @@ internal fun SettingsOutputAndLoudnessCard(
                             )
                         }
                         Text(
-                            text = "FLAC/MP3 tags + smart RMS",
+                            text = stringResource(R.string.settings_rg_sub),
                             style = MaterialTheme.typography.bodySmall,
                             color = MutedSteel,
                             maxLines = 1,
@@ -657,7 +663,7 @@ internal fun SettingsOutputAndLoudnessCard(
                         verticalAlignment = Alignment.CenterVertically
                     ) {
                         Text(
-                            text = "TARGET LOUDNESS",
+                            text = stringResource(R.string.settings_rg_target),
                             style = MaterialTheme.typography.bodyMedium,
                             color = BoneWhite
                         )
@@ -689,9 +695,88 @@ internal fun SettingsOutputAndLoudnessCard(
                 }
             }
 
+            // Library-Wide ReplayGain RMS Scan Card Row
+            val scanState = replayGainScanProgressFlow?.collectAsStateWithLifecycle()?.value
+            val isRgScanning = scanState?.isRunning == true
+            val rgTotal = (scanState?.total ?: 0).coerceAtLeast(1)
+            val rgFraction = if (scanState != null && scanState.total > 0) {
+                (scanState.processed.toFloat() / rgTotal.toFloat()).coerceIn(0f, 1f)
+            } else 0f
+            Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .background(PanelElevated, CutCornerShape(6.dp))
+                    .border(
+                        1.dp,
+                        if (isRgScanning) CyberYellow.copy(alpha = 0.7f) else SteelBorder,
+                        CutCornerShape(6.dp)
+                    )
+                    .padding(10.dp),
+                verticalArrangement = Arrangement.spacedBy(8.dp)
+            ) {
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Column(modifier = Modifier.weight(1f)) {
+                        Text(
+                            text = stringResource(R.string.replaygain_scan_title),
+                            style = MaterialTheme.typography.labelMedium,
+                            color = if (isRgScanning) CyberYellow else BoneWhite,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis
+                        )
+                        Text(
+                            text = if (scanState != null && (scanState.isRunning || scanState.processed > 0)) {
+                                stringResource(R.string.replaygain_scan_progress, scanState.processed, scanState.total)
+                            } else {
+                                stringResource(R.string.replaygain_scan_idle)
+                            },
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MutedSteel,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis
+                        )
+                    }
+                    CyberTacticalButton(
+                        onClick = {
+                            haptics.confirm()
+                            if (isRgScanning) onCancelReplayGainScan() else onStartReplayGainScan()
+                        },
+                        modifier = Modifier.height(36.dp),
+                        containerColor = if (isRgScanning) KatanaCrimson.copy(alpha = 0.18f) else PanelSlate,
+                        borderColor = if (isRgScanning) KatanaCrimson else CyberYellow,
+                        cutSize = 5.dp,
+                        testTag = if (isRgScanning) "replaygain_scan_stop_btn" else "replaygain_scan_start_btn"
+                    ) {
+                        Text(
+                            text = stringResource(if (isRgScanning) R.string.replaygain_stop_btn else R.string.replaygain_scan_btn),
+                            style = MaterialTheme.typography.labelSmall,
+                            color = if (isRgScanning) KatanaCrimson else CyberYellow,
+                            maxLines = 1,
+                            softWrap = false,
+                            modifier = Modifier.padding(horizontal = 10.dp)
+                        )
+                    }
+                }
+                if (isRgScanning || (scanState != null && scanState.total > 0 && scanState.processed > 0)) {
+                    LinearProgressIndicator(
+                        progress = { rgFraction },
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .height(5.dp),
+                        color = CyberYellow,
+                        trackColor = SteelBorder,
+                        gapSize = 0.dp,
+                        drawStopIndicator = {}
+                    )
+                }
+            }
+
             SettingsToggleRow(
-                title = "MP3 / LOSSY ISP GUARD",
-                subtitle = "Apply -0.6 dB headroom to prevent inter-sample clipping",
+                title = stringResource(R.string.settings_lossy_guard_title),
+                subtitle = stringResource(R.string.settings_lossy_guard_sub),
                 checked = lossyHeadroomGuard,
                 onToggle = onToggleLossyHeadroomGuard,
                 accentColor = SignalGreen,
@@ -699,8 +784,8 @@ internal fun SettingsOutputAndLoudnessCard(
             )
 
             SettingsToggleRow(
-                title = "32-BIT FLOAT AUDIO OUTPUT",
-                subtitle = "Stream 32-bit PCM Float to AudioTrack with zero requantization",
+                title = stringResource(R.string.settings_float_out_title),
+                subtitle = stringResource(R.string.settings_float_out_sub),
                 checked = floatOutputEnabled,
                 onToggle = onToggleFloatOutput,
                 accentColor = CyberYellow,
@@ -881,7 +966,7 @@ internal fun SettingsVisualizerCard(
                     modifier = Modifier.size(18.dp)
                 )
                 Text(
-                    text = "VISUALIZER & METERING",
+                    text = stringResource(R.string.settings_viz_title),
                     style = MaterialTheme.typography.titleMedium,
                     color = PhosphorAmber,
                     maxLines = 1,
@@ -907,7 +992,7 @@ internal fun SettingsVisualizerCard(
 
             Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
                 Text(
-                    text = "FFT SENSITIVITY GAIN",
+                    text = stringResource(R.string.settings_fft_gain),
                     style = MaterialTheme.typography.labelMedium,
                     color = BoneWhite
                 )
@@ -977,7 +1062,7 @@ internal fun SettingsSleepTimerCard(
             ) {
                 Column(modifier = Modifier.weight(1f)) {
                     Text(
-                        text = "SLEEP TIMER",
+                        text = stringResource(R.string.settings_sleep_title),
                         style = MaterialTheme.typography.titleMedium,
                         color = if (isActive) KatanaCrimson else BoneWhite,
                         maxLines = 1,
@@ -1187,7 +1272,7 @@ internal fun FcgreCreatorSignatureFooter(
             verticalArrangement = Arrangement.spacedBy(6.dp)
         ) {
             Text(
-                text = "ENGINEERED & CREATED BY",
+                text = stringResource(R.string.settings_engineered_by),
                 style = MaterialTheme.typography.labelSmall.copy(
                     fontSize = 9.5.sp,
                     letterSpacing = 1.8.sp

@@ -420,7 +420,7 @@ fun QueueScreen(
                                 ) {
                                     Icon(
                                         imageVector = WalkmanIcons.KeyboardArrowUp,
-                                        contentDescription = "Move Up",
+                                        contentDescription = stringResource(R.string.cd_move_up),
                                         tint = if (index > 0) BoneWhite else DimSteel,
                                         modifier = Modifier.size(18.dp)
                                     )
@@ -434,7 +434,7 @@ fun QueueScreen(
                                 ) {
                                     Icon(
                                         imageVector = WalkmanIcons.KeyboardArrowDown,
-                                        contentDescription = "Move Down",
+                                        contentDescription = stringResource(R.string.cd_move_down),
                                         tint = if (index < queue.lastIndex) BoneWhite else DimSteel,
                                         modifier = Modifier.size(18.dp)
                                     )
@@ -448,7 +448,7 @@ fun QueueScreen(
                                 ) {
                                     Icon(
                                         imageVector = WalkmanIcons.Close,
-                                        contentDescription = "Remove from Queue",
+                                        contentDescription = stringResource(R.string.cd_remove_queue),
                                         tint = if (queue.size > 1) KatanaCrimson.copy(alpha = 0.85f) else DimSteel,
                                         modifier = Modifier.size(16.dp)
                                     )

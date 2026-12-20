@@ -79,11 +79,9 @@ class DspProfileManager(
         val savedProfile = prefs.loadDeviceProfile(route, currentCfg)
         if (route == AudioOutputRoute.BLUETOOTH && matchedAutoEqId != null) {
             val matchedProfile = DspConfig.findAutoEqProfile(matchedAutoEqId)
-            val shouldAutoApplyAccessory = matchedProfile != null && (
-                savedProfile == null ||
-                    savedProfile.autoEqProfileId == "none" ||
-                    isInitialAccessoryConnect
-                )
+            val shouldAutoApplyAccessory = savedProfile == null ||
+                savedProfile.autoEqProfileId == "none" ||
+                isInitialAccessoryConnect
             if (shouldAutoApplyAccessory && matchedProfile != null) {
                 val base = savedProfile ?: currentCfg
                 val tuned = base.copy(

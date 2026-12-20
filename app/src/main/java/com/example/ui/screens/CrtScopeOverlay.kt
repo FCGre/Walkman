@@ -45,11 +45,13 @@ import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.StrokeJoin
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.example.R
 import com.example.audio.AudioEngineBus
 import com.example.model.AudioTelemetry
 import com.example.model.AudioTrack
@@ -208,20 +210,27 @@ fun CrtScopeOverlay(
                     )
                 }
 
-                IconButton(
-                    onClick = onDismiss,
+                Box(
                     modifier = Modifier
-                        .size(44.dp)
-                        .clip(CutCornerShape(4.dp))
-                        .background(PanelSlate)
-                        .border(1.dp, SteelBorder, CutCornerShape(4.dp))
-                        .testTag("close_scope_button")
+                        .size(48.dp)
+                        .clickable(onClick = onDismiss)
+                        .testTag("close_scope_button"),
+                    contentAlignment = Alignment.Center
                 ) {
-                    Icon(
-                        imageVector = WalkmanIcons.Close,
-                        contentDescription = "Close Oscilloscope",
-                        tint = BoneWhite
-                    )
+                    Box(
+                        modifier = Modifier
+                            .size(38.dp)
+                            .clip(CutCornerShape(4.dp))
+                            .background(PanelSlate)
+                            .border(1.dp, SteelBorder, CutCornerShape(4.dp)),
+                        contentAlignment = Alignment.Center
+                    ) {
+                        Icon(
+                            imageVector = WalkmanIcons.Close,
+                            contentDescription = stringResource(R.string.cd_close_scope),
+                            tint = BoneWhite
+                        )
+                    }
                 }
             }
 
@@ -370,7 +379,7 @@ fun CrtScopeOverlay(
                 ) {
                     Icon(
                         imageVector = WalkmanIcons.SkipPrevious,
-                        contentDescription = "Previous Track",
+                        contentDescription = stringResource(R.string.cd_previous),
                         tint = BoneWhite
                     )
                 }
@@ -403,7 +412,7 @@ fun CrtScopeOverlay(
                 ) {
                     Icon(
                         imageVector = WalkmanIcons.SkipNext,
-                        contentDescription = "Next Track",
+                        contentDescription = stringResource(R.string.cd_next),
                         tint = BoneWhite
                     )
                 }
@@ -953,7 +962,7 @@ private fun CrtOscilloscopeTube(
                     .padding(horizontal = 12.dp, vertical = 6.dp)
             ) {
                 Text(
-                    text = "NO SIGNAL // PRESS PLAY",
+                    text = stringResource(R.string.scope_no_signal),
                     style = MaterialTheme.typography.labelSmall,
                     color = MutedSteel
                 )

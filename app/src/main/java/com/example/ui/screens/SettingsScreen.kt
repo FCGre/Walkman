@@ -175,6 +175,9 @@ fun SettingsScreen(
     onResetAllSettings: () -> Unit,
     onSelectPersianFontStyle: (PersianFontStyle) -> Unit = {},
     onRefreshBluetoothBattery: () -> Unit = {},
+    replayGainScanProgressFlow: StateFlow<com.example.viewmodel.ReplayGainScanProgress>? = null,
+    onStartReplayGainScan: () -> Unit = {},
+    onCancelReplayGainScan: () -> Unit = {},
     onDismiss: () -> Unit,
     modifier: Modifier = Modifier
 ) {
@@ -267,7 +270,7 @@ fun SettingsScreen(
                         ) {
                             Icon(
                                 imageVector = WalkmanIcons.ArrowBack,
-                                contentDescription = "Back",
+                                contentDescription = stringResource(R.string.cd_back),
                                 tint = NeonCyan,
                                 modifier = Modifier.size(20.dp)
                             )
@@ -739,7 +742,10 @@ fun SettingsScreen(
                         onToggleLossyHeadroomGuard = onToggleLossyHeadroomGuard,
                         onToggleFloatOutput = onToggleFloatOutput,
                         onToggleUsbDacDirectRate = onToggleUsbDacDirectRate,
-                        onToggleDolbyAtmos = onToggleDolbyAtmos
+                        onToggleDolbyAtmos = onToggleDolbyAtmos,
+                        replayGainScanProgressFlow = replayGainScanProgressFlow,
+                        onStartReplayGainScan = onStartReplayGainScan,
+                        onCancelReplayGainScan = onCancelReplayGainScan
                     )
 
                     // 7. Spectrum Visualizer & Metering Settings
@@ -804,7 +810,7 @@ fun SettingsScreen(
                                     verticalAlignment = Alignment.CenterVertically
                                 ) {
                                     Text(
-                                        text = "MIN TRACK DURATION FILTER",
+                                        text = stringResource(R.string.settings_min_dur_filter),
                                         style = MaterialTheme.typography.labelLarge.copy(fontSize = 11.sp),
                                         color = BoneWhite
                                     )
@@ -865,7 +871,7 @@ fun SettingsScreen(
                                                 modifier = Modifier.size(14.dp)
                                             )
                                             Text(
-                                                text = "FOLDER BLACKLIST (TAP TO HIDE)",
+                                                text = stringResource(R.string.settings_folder_blacklist),
                                                 style = MaterialTheme.typography.labelLarge.copy(fontSize = 10.5.sp),
                                                 color = BoneWhite
                                             )
@@ -949,7 +955,7 @@ fun SettingsScreen(
                                             modifier = Modifier.size(15.dp)
                                         )
                                         Text(
-                                            text = "BACKUP .JSON",
+                                            text = stringResource(R.string.settings_btn_backup),
                                             style = MaterialTheme.typography.labelSmall,
                                             color = SignalGreen,
                                             maxLines = 1,
@@ -984,7 +990,7 @@ fun SettingsScreen(
                                             modifier = Modifier.size(15.dp)
                                         )
                                         Text(
-                                            text = "RESTORE .JSON",
+                                            text = stringResource(R.string.settings_btn_restore),
                                             style = MaterialTheme.typography.labelSmall,
                                             color = CyberYellow,
                                             maxLines = 1,
@@ -1020,7 +1026,7 @@ fun SettingsScreen(
                                             modifier = Modifier.size(15.dp)
                                         )
                                         Text(
-                                            text = "RESCAN",
+                                            text = stringResource(R.string.settings_btn_rescan),
                                             style = MaterialTheme.typography.labelSmall,
                                             color = CyberYellow,
                                             maxLines = 1,
@@ -1051,7 +1057,7 @@ fun SettingsScreen(
                                             modifier = Modifier.size(15.dp)
                                         )
                                         Text(
-                                            text = "FILES",
+                                            text = stringResource(R.string.settings_btn_files),
                                             style = MaterialTheme.typography.labelSmall,
                                             color = NeonCyan,
                                             maxLines = 1,
@@ -1082,7 +1088,7 @@ fun SettingsScreen(
                                             modifier = Modifier.size(15.dp)
                                         )
                                         Text(
-                                            text = "FOLDER",
+                                            text = stringResource(R.string.settings_btn_folder),
                                             style = MaterialTheme.typography.labelSmall,
                                             color = BoneWhite,
                                             maxLines = 1,
@@ -1122,7 +1128,7 @@ fun SettingsScreen(
                                             modifier = Modifier.size(15.dp)
                                         )
                                         Text(
-                                            text = "PURGE CACHE",
+                                            text = stringResource(R.string.settings_btn_purge_cache),
                                             style = MaterialTheme.typography.labelSmall,
                                             color = PhosphorAmber,
                                             maxLines = 1,

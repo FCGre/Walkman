@@ -41,11 +41,13 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.example.R
 import com.example.data.LrcLyricsParser
 import com.example.model.AudioTrack
 import com.example.model.LyricLine
@@ -132,14 +134,14 @@ fun LyricsTerminalSheet(
             ) {
                 Column(modifier = Modifier.weight(1f)) {
                     Text(
-                        text = if (cardSelectMode) "SELECT 1–4 LINES FOR CARD" else "CRT LYRICS // LRC SYNC",
+                        text = stringResource(if (cardSelectMode) R.string.lyrics_header_select_card else R.string.lyrics_header_subtitle),
                         style = MaterialTheme.typography.labelSmall.copy(fontSize = 9.sp),
                         color = if (cardSelectMode) SignalGreen else CyberYellow,
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis
                     )
                     CyberMarqueeText(
-                        text = track?.title?.uppercase() ?: "NO ACTIVE SIGNAL",
+                        text = track?.title?.uppercase() ?: stringResource(R.string.lyrics_no_active_signal),
                         style = MaterialTheme.typography.titleMedium.copy(fontSize = 15.sp),
                         color = BoneWhite
                     )
@@ -153,7 +155,7 @@ fun LyricsTerminalSheet(
                 }
 
                 Row(
-                    horizontalArrangement = Arrangement.spacedBy(2.dp),
+                    horizontalArrangement = Arrangement.spacedBy(6.dp),
                     verticalAlignment = Alignment.CenterVertically
                 ) {
                     val headerChipHeight = 34.dp
@@ -185,12 +187,12 @@ fun LyricsTerminalSheet(
                             ) {
                                 Icon(
                                     imageVector = WalkmanIcons.Share,
-                                    contentDescription = "Share Lyrics Card",
+                                    contentDescription = stringResource(R.string.cd_share_lyrics_card),
                                     tint = if (cardSelectMode) VoidBlack else SignalGreen,
                                     modifier = Modifier.size(14.dp)
                                 )
                                 Text(
-                                    text = "CARD",
+                                    text = stringResource(R.string.lyrics_btn_card),
                                     style = MaterialTheme.typography.labelSmall.copy(fontSize = 9.sp),
                                     color = if (cardSelectMode) VoidBlack else SignalGreen,
                                     maxLines = 1,
@@ -227,13 +229,13 @@ fun LyricsTerminalSheet(
                             } else {
                                 Icon(
                                     imageVector = WalkmanIcons.CloudDownload,
-                                    contentDescription = "Fetch Online Lyrics",
+                                    contentDescription = stringResource(R.string.cd_fetch_online_lyrics),
                                     tint = CyberYellow,
                                     modifier = Modifier.size(14.dp)
                                 )
                             }
                             Text(
-                                text = if (isFetchingOnline) "SYNC..." else "ONLINE",
+                                text = if (isFetchingOnline) stringResource(R.string.lyrics_btn_syncing) else stringResource(R.string.lyrics_btn_online),
                                 style = MaterialTheme.typography.labelSmall.copy(fontSize = 9.sp),
                                 color = CyberYellow,
                                 maxLines = 1,
@@ -261,7 +263,7 @@ fun LyricsTerminalSheet(
                         ) {
                             Icon(
                                 imageVector = WalkmanIcons.FileOpen,
-                                contentDescription = "Import LRC",
+                                contentDescription = stringResource(R.string.cd_import_lrc),
                                 tint = NeonCyan,
                                 modifier = Modifier.size(14.dp)
                             )
@@ -275,13 +277,16 @@ fun LyricsTerminalSheet(
                         }
                     }
 
-                    IconButton(
-                        onClick = onDismiss,
-                        modifier = Modifier.testTag("close_lyrics_button")
+                    Box(
+                        modifier = Modifier
+                            .height(48.dp)
+                            .clickable(onClick = onDismiss)
+                            .testTag("close_lyrics_button"),
+                        contentAlignment = Alignment.Center
                     ) {
                         Box(
                             modifier = Modifier
-                                .size(headerChipHeight)
+                                .size(width = 44.dp, height = headerChipHeight)
                                 .clip(chipShape)
                                 .background(PanelSlate)
                                 .border(1.dp, SteelBorder, chipShape),
@@ -289,7 +294,7 @@ fun LyricsTerminalSheet(
                         ) {
                             Icon(
                                 imageVector = WalkmanIcons.Close,
-                                contentDescription = "Close Lyrics",
+                                contentDescription = stringResource(R.string.cd_close_lyrics),
                                 tint = BoneWhite,
                                 modifier = Modifier.size(18.dp)
                             )
@@ -312,7 +317,7 @@ fun LyricsTerminalSheet(
                     horizontalArrangement = Arrangement.spacedBy(8.dp)
                 ) {
                     Text(
-                        text = "${chosen.size}/4 LINES SELECTED",
+                        text = stringResource(R.string.lyrics_lines_selected, chosen.size),
                         style = MaterialTheme.typography.labelSmall.copy(fontSize = 10.sp),
                         color = SignalGreen,
                         modifier = Modifier.weight(1f)
@@ -347,7 +352,7 @@ fun LyricsTerminalSheet(
                             .testTag("lyrics_share_card_confirm_button")
                     ) {
                         Text(
-                            text = if (isRenderingCard) "RENDERING..." else "SHARE PNG CARD",
+                            text = stringResource(if (isRenderingCard) R.string.lyrics_rendering else R.string.lyrics_share_png_card),
                             style = MaterialTheme.typography.labelSmall.copy(fontSize = 10.sp),
                             color = if (chosen.isNotEmpty() && !isRenderingCard) VoidBlack else MutedSteel
                         )
@@ -370,7 +375,7 @@ fun LyricsTerminalSheet(
                     horizontalArrangement = Arrangement.spacedBy(5.dp)
                 ) {
                     Text(
-                        text = "SYNC",
+                        text = stringResource(R.string.lyrics_sync_label),
                         style = MaterialTheme.typography.labelSmall.copy(fontSize = 9.sp),
                         color = MutedSteel
                     )
@@ -416,13 +421,13 @@ fun LyricsTerminalSheet(
                         horizontalAlignment = Alignment.CenterHorizontally
                     ) {
                         Text(
-                            text = if (isFetchingOnline) ">_ FETCHING SYNCED LYRICS..." else ">_ NO SYNCED LYRICS DETECTED",
+                            text = stringResource(if (isFetchingOnline) R.string.lyrics_empty_fetching else R.string.lyrics_empty_none),
                             style = MaterialTheme.typography.titleMedium,
                             color = CyberYellow
                         )
                         Spacer(modifier = Modifier.height(8.dp))
                         Text(
-                            text = "FETCH SYNCED .LRC LYRICS AUTOMATICALLY FROM LRCLIB OR IMPORT A LOCAL .LRC FILE.",
+                            text = stringResource(R.string.lyrics_empty_hint),
                             style = MaterialTheme.typography.labelMedium,
                             color = MutedSteel
                         )
@@ -441,7 +446,7 @@ fun LyricsTerminalSheet(
                                 cutSize = 8.dp
                             ) {
                                 Text(
-                                    text = if (isFetchingOnline) "FETCHING..." else "FETCH ONLINE",
+                                    text = stringResource(if (isFetchingOnline) R.string.lyrics_btn_fetching else R.string.lyrics_btn_fetch_online),
                                     style = MaterialTheme.typography.labelLarge,
                                     color = VoidBlack,
                                     modifier = Modifier.padding(horizontal = 12.dp)
@@ -457,7 +462,7 @@ fun LyricsTerminalSheet(
                                 cutSize = 8.dp
                             ) {
                                 Text(
-                                    text = "IMPORT .LRC",
+                                    text = stringResource(R.string.lyrics_btn_import_lrc),
                                     style = MaterialTheme.typography.labelLarge,
                                     color = NeonCyan,
                                     modifier = Modifier.padding(horizontal = 12.dp)

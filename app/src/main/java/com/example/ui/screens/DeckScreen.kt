@@ -138,6 +138,7 @@ fun DeckScreen(
     onOpenSpeedPicker: () -> Unit,
     onEditCurrentTrackTags: (AudioTrack) -> Unit,
     onShareCurrentTrackPoster: (AudioTrack) -> Unit = {},
+    onOpenTrackDetails: (AudioTrack) -> Unit = {},
     onTogglePureDirect: () -> Unit,
     onOpenDspCore: () -> Unit,
     onOpenScope: () -> Unit,
@@ -166,8 +167,20 @@ fun DeckScreen(
         label = "deck_accent"
     )
 
+    val ambientCover by AudioEngineBus.ambientCoverColor.collectAsStateWithLifecycle()
+    val coverTint by animateColorAsState(
+        targetValue = ambientCover ?: Color.Transparent,
+        animationSpec = tween(650),
+        label = "deck_ambient_cover_tint"
+    )
     BoxWithConstraints(
-        modifier = modifier.fillMaxSize(),
+        modifier = modifier
+            .fillMaxSize()
+            .background(
+                androidx.compose.ui.graphics.Brush.verticalGradient(
+                    colors = listOf(coverTint.copy(alpha = 0.14f), Color.Transparent)
+                )
+            ),
         contentAlignment = Alignment.Center
     ) {
         // 420.dp catches Galaxy Note 10 (360dp–411dp logical width) cleanly
@@ -211,6 +224,7 @@ fun DeckScreen(
                         onOpenLyrics = onOpenLyrics,
                         onEditTags = { currentTrack?.let(onEditCurrentTrackTags) },
                         onSharePoster = { currentTrack?.let(onShareCurrentTrackPoster) },
+                        onOpenDetails = { currentTrack?.let(onOpenTrackDetails) },
                         onCycleAbLoop = onCycleAbLoop,
                         onClearAbLoop = onClearAbLoop,
                         onOpenAbBookmarks = onOpenAbBookmarks,
@@ -334,6 +348,7 @@ fun DeckScreen(
                     onOpenLyrics = onOpenLyrics,
                     onEditTags = { currentTrack?.let(onEditCurrentTrackTags) },
                     onSharePoster = { currentTrack?.let(onShareCurrentTrackPoster) },
+                    onOpenDetails = { currentTrack?.let(onOpenTrackDetails) },
                     onCycleAbLoop = onCycleAbLoop,
                     onClearAbLoop = onClearAbLoop,
                     onOpenAbBookmarks = onOpenAbBookmarks,
@@ -698,7 +713,7 @@ private fun DeckHeaderCodecSubtitle(
                     .testTag("deck_usb_bitperfect_badge")
             ) {
                 Text(
-                    text = "USB BIT",
+                    text = stringResource(R.string.deck_usb_bit),
                     style = MaterialTheme.typography.labelSmall.copy(fontSize = 8.5.sp),
                     color = NeonCyan,
                     maxLines = 1,
@@ -764,6 +779,7 @@ private fun DeckHudUtilityStrip(
     onOpenLyrics: () -> Unit,
     onEditTags: () -> Unit,
     onSharePoster: () -> Unit = {},
+    onOpenDetails: () -> Unit = {},
     onCycleAbLoop: () -> Unit,
     onClearAbLoop: () -> Unit,
     onOpenAbBookmarks: () -> Unit,
@@ -811,6 +827,15 @@ private fun DeckHudUtilityStrip(
                 height = stripHeight,
                 testTag = "deck_share_poster_button",
                 onClick = onSharePoster
+            )
+            DeckHudUtilityChip(
+                label = stringResource(R.string.deck_details),
+                icon = WalkmanIcons.Info,
+                accentColor = SignalGreen,
+                highlighted = false,
+                height = stripHeight,
+                testTag = "deck_details_button",
+                onClick = onOpenDetails
             )
         }
         DeckHudUtilityChip(
@@ -982,7 +1007,7 @@ private fun DeckHeaderAbLoopSection(
             if (abActive) {
                 Icon(
                     imageVector = WalkmanIcons.Close,
-                    contentDescription = "Clear A-B Loop",
+                    contentDescription = stringResource(R.string.cd_clear_ab_loop),
                     tint = abAccent,
                     modifier = Modifier
                         .size(13.dp)
@@ -1012,12 +1037,12 @@ private fun DeckHeaderAbLoopSection(
         ) {
             Icon(
                 imageVector = WalkmanIcons.Bookmark,
-                contentDescription = "A-B Loop and Bookmarks",
+                contentDescription = stringResource(R.string.cd_ab_bookmarks),
                 tint = if (hasBookmarks) SignalGreen else abAccent,
                 modifier = Modifier.size(13.dp)
             )
             Text(
-                text = "BM",
+                text = stringResource(R.string.deck_bm_chip),
                 style = MaterialTheme.typography.labelSmall.copy(fontSize = 9.5.sp),
                 color = if (hasBookmarks) SignalGreen else BoneWhite.copy(alpha = 0.85f),
                 maxLines = 1,

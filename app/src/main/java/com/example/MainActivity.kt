@@ -118,6 +118,7 @@ import com.example.ui.components.BatchMetadataSyncDialog
 import com.example.ui.components.BatchTagEditorDialog
 import com.example.ui.components.NowPlayingCardRenderer
 import com.example.ui.components.TagAndCoverEditorDialog
+import com.example.ui.components.TrackDetailsDialog
 import com.example.ui.components.WalkmanPredictiveBackContainer
 import com.example.ui.components.cyberCutShape
 import com.example.ui.navigation.WalkmanDialog
@@ -258,6 +259,7 @@ private fun NeoPlayerApp(
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
     val dspConfig by viewModel.dspConfig.collectAsStateWithLifecycle()
     val hardwareProfile by viewModel.hardwareProfile.collectAsStateWithLifecycle()
+    var detailsTrack by remember { mutableStateOf<AudioTrack?>(null) }
     val appContext = LocalContext.current
 
     DisposableEffect(appContext, uiState.keepScreenOn) {
@@ -816,7 +818,8 @@ private fun NeoPlayerApp(
                                 onDeleteTracks = triggerDeleteTracks,
                                 hasFullScreenOverlay = overlayState.hasFullScreenOverlay,
                                 onShareCurrentTrackPoster = shareTrackPoster,
-                                onOpenBatchOnlineSync = openBatchOnlineSync
+                                onOpenBatchOnlineSync = openBatchOnlineSync,
+                                onOpenTrackDetails = { detailsTrack = it }
                             )
                             androidx.compose.animation.AnimatedVisibility(
                                 visible = currentTab != KuroTab.DECK && uiState.currentTrack != null,
@@ -895,7 +898,8 @@ private fun NeoPlayerApp(
                                 onDeleteTracks = triggerDeleteTracks,
                                 hasFullScreenOverlay = overlayState.hasFullScreenOverlay,
                                 onShareCurrentTrackPoster = shareTrackPoster,
-                                onOpenBatchOnlineSync = openBatchOnlineSync
+                                onOpenBatchOnlineSync = openBatchOnlineSync,
+                                onOpenTrackDetails = { detailsTrack = it }
                             )
 
                             AnimatedVisibility(
@@ -1092,6 +1096,9 @@ private fun NeoPlayerApp(
                         sleepTimerRemainingMsFlow = viewModel.sleepTimerRemainingMs,
                         sleepTimerTotalMinFlow = viewModel.sleepTimerTotalMin,
                         sleepTimerEndOfTrackFlow = viewModel.sleepTimerEndOfTrack,
+                        replayGainScanProgressFlow = viewModel.replayGainScanProgress,
+                        onStartReplayGainScan = { viewModel.startReplayGainLibraryScan(onlyMissing = true) },
+                        onCancelReplayGainScan = viewModel::cancelReplayGainLibraryScan,
                         onSelectThemeMode = viewModel::setThemeMode,
                         onSelectHapticStrength = viewModel::setHapticStrength,
                         onToggleMechanicalSfx = viewModel::toggleMechanicalSfx,
@@ -1281,6 +1288,15 @@ private fun NeoPlayerApp(
                 )
             }
 
+            // Frosted Full-Spec Track Details Modal
+            detailsTrack?.let { target ->
+                TrackDetailsDialog(
+                    track = target,
+                    playStat = uiState.playStats[target.id],
+                    onDismiss = { detailsTrack = null }
+                )
+            }
+
             // Batch Online Cover Art & Metadata Sync Modal Dialog
             if (batchSyncTargets.isNotEmpty()) {
                 val missingCount = remember(batchSyncTargets) {
@@ -1441,7 +1457,8 @@ private fun NeoTabContent(
     onDeleteTracks: (List<AudioTrack>) -> Unit,
     hasFullScreenOverlay: Boolean,
     onShareCurrentTrackPoster: (AudioTrack) -> Unit,
-    onOpenBatchOnlineSync: (List<AudioTrack>) -> Unit
+    onOpenBatchOnlineSync: (List<AudioTrack>) -> Unit,
+    onOpenTrackDetails: (AudioTrack) -> Unit
 ) {
     val nonDeckBottomPad = if (bottomClearanceForMiniBar) 74.dp else 0.dp
     WalkmanPredictiveBackContainer(
@@ -1511,7 +1528,8 @@ private fun NeoTabContent(
                     onSeekBySeconds = viewModel::seekBySeconds,
                     onRequestStoragePermission = onRequestStorageOrRescan,
                     onImportFiles = onImportFiles,
-                    onShareCurrentTrackPoster = onShareCurrentTrackPoster
+                    onShareCurrentTrackPoster = onShareCurrentTrackPoster,
+                    onOpenTrackDetails = onOpenTrackDetails
                 )
             }
 
@@ -1556,6 +1574,7 @@ private fun NeoTabContent(
                 onImportFilesClick = onImportFiles,
                 onScanFolderClick = onScanFolder,
                 onOpenBatchOnlineSync = onOpenBatchOnlineSync,
+                onOpenTrackDetails = onOpenTrackDetails,
                 modifier = Modifier.padding(bottom = nonDeckBottomPad)
             )
 
@@ -1580,6 +1599,8 @@ private fun NeoTabContent(
                 onPreampChange = viewModel::updatePreamp,
                 onStereoWidthChange = viewModel::updateStereoWidth,
                 onTapeWarmthChange = viewModel::updateTapeWarmth,
+                onSubBassExciterChange = viewModel::updateSubBassExciter,
+                onSideHighShelfDbChange = viewModel::updateSideHighShelfDb,
                 onCrossfeedChange = viewModel::updateCrossfeed,
                 onToggleLimiter = viewModel::toggleSoftClipLimiter,
                 onToggleNightModeDrc = viewModel::toggleNightModeDrc,
@@ -1643,6 +1664,12 @@ private fun MiniDeckBar(
         null
     }
 
+    val ambientCover by AudioEngineBus.ambientCoverColor.collectAsStateWithLifecycle()
+    val tintedBg by androidx.compose.animation.animateColorAsState(
+        targetValue = ambientCover?.copy(alpha = 0.22f) ?: androidx.compose.ui.graphics.Color.Transparent,
+        animationSpec = tween(550),
+        label = "mini_deck_ambient_bg"
+    )
     CyberPanel(
         modifier = Modifier
             .fillMaxWidth()
@@ -1654,7 +1681,13 @@ private fun MiniDeckBar(
         pulseBorder = isPlaying,
         cutSize = 8.dp
     ) {
-        Column {
+        Column(
+            modifier = Modifier.background(
+                Brush.horizontalGradient(
+                    colors = listOf(tintedBg, androidx.compose.ui.graphics.Color.Transparent)
+                )
+            )
+        ) {
             Row(
                 modifier = Modifier
                     .fillMaxWidth()
@@ -1764,6 +1797,8 @@ private fun MiniDeckProgressBar(
             .fillMaxWidth()
             .height(2.5.dp),
         color = accent,
-        trackColor = SteelBorder
+        trackColor = SteelBorder,
+        gapSize = 0.dp,
+        drawStopIndicator = {}
     )
 }

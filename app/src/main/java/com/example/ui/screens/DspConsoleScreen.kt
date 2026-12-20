@@ -111,6 +111,8 @@ fun DspConsoleScreen(
     onPreampChange: (Float) -> Unit,
     onStereoWidthChange: (Float) -> Unit,
     onTapeWarmthChange: (Float) -> Unit,
+    onSubBassExciterChange: (Float) -> Unit = {},
+    onSideHighShelfDbChange: (Float) -> Unit = {},
     onCrossfeedChange: (Float) -> Unit,
     onToggleLimiter: () -> Unit,
     onToggleNightModeDrc: () -> Unit = {},
@@ -346,7 +348,7 @@ fun DspConsoleScreen(
                                 if (preset.isCustom) {
                                     Icon(
                                         imageVector = WalkmanIcons.Close,
-                                        contentDescription = "Delete Custom Preset",
+                                        contentDescription = stringResource(R.string.cd_delete_preset),
                                         tint = if (selected) VoidBlack else KatanaCrimson,
                                         modifier = Modifier
                                             .size(14.dp)
@@ -379,12 +381,12 @@ fun DspConsoleScreen(
                         ) {
                             Icon(
                                 imageVector = WalkmanIcons.Add,
-                                contentDescription = "Save Custom EQ Preset",
+                                contentDescription = stringResource(R.string.cd_save_preset),
                                 tint = CyberYellow,
                                 modifier = Modifier.size(14.dp)
                             )
                             Text(
-                                text = "SAVE",
+                                text = stringResource(R.string.dsp_btn_save),
                                 style = MaterialTheme.typography.labelSmall,
                                 color = CyberYellow,
                                 maxLines = 1,
@@ -410,12 +412,12 @@ fun DspConsoleScreen(
                         ) {
                             Icon(
                                 imageVector = WalkmanIcons.Share,
-                                contentDescription = "Export AutoEQ Text",
+                                contentDescription = stringResource(R.string.cd_export_autoeq),
                                 tint = NeonCyan,
                                 modifier = Modifier.size(14.dp)
                             )
                             Text(
-                                text = "EXPORT",
+                                text = stringResource(R.string.dsp_btn_export),
                                 style = MaterialTheme.typography.labelSmall,
                                 color = NeonCyan,
                                 maxLines = 1,
@@ -546,6 +548,28 @@ fun DspConsoleScreen(
                     )
 
                     DspSliderRow(
+                        title = stringResource(R.string.dsp_sub_bass_exciter),
+                        valueText = "${(dspConfig.subBassExciter * 100).toInt()}%",
+                        value = dspConfig.subBassExciter,
+                        valueRange = 0f..1f,
+                        accent = CyberYellow,
+                        enabled = !dspConfig.pureDirectBypass,
+                        onValueChange = onSubBassExciterChange,
+                        tag = "dsp_sub_bass_exciter_slider"
+                    )
+
+                    DspSliderRow(
+                        title = stringResource(R.string.dsp_side_air_shelf),
+                        valueText = String.format(Locale.US, "+%.1f dB", dspConfig.sideHighShelfDb),
+                        value = dspConfig.sideHighShelfDb,
+                        valueRange = 0f..6f,
+                        accent = SignalGreen,
+                        enabled = !dspConfig.pureDirectBypass,
+                        onValueChange = onSideHighShelfDbChange,
+                        tag = "dsp_side_air_shelf_slider"
+                    )
+
+                    DspSliderRow(
                         title = stringResource(R.string.dsp_crossfeed),
                         valueText = "${(dspConfig.crossfeedAmount * 100).toInt()}%",
                         value = dspConfig.crossfeedAmount,
@@ -570,7 +594,7 @@ fun DspConsoleScreen(
                                 overflow = TextOverflow.Ellipsis
                             )
                             Text(
-                                text = "Prevents digital distortion under heavy bass boost",
+                                text = stringResource(R.string.dsp_limiter_sub),
                                 style = MaterialTheme.typography.bodySmall,
                                 color = MutedSteel,
                                 maxLines = 2,
@@ -596,14 +620,14 @@ fun DspConsoleScreen(
                     ) {
                         Column(modifier = Modifier.weight(1f)) {
                             Text(
-                                text = "NIGHT MODE // DRC",
+                                text = stringResource(R.string.dsp_night_mode_title),
                                 style = MaterialTheme.typography.bodyMedium,
                                 color = if (dspConfig.nightModeDrc) NeonCyan else BoneWhite,
                                 maxLines = 1,
                                 overflow = TextOverflow.Ellipsis
                             )
                             Text(
-                                text = "Lifts quiet details and tames loud peaks for late-night listening",
+                                text = stringResource(R.string.dsp_night_mode_sub),
                                 style = MaterialTheme.typography.bodySmall,
                                 color = MutedSteel,
                                 maxLines = 2,
@@ -653,7 +677,7 @@ fun DspConsoleScreen(
                                 overflow = TextOverflow.Ellipsis
                             )
                             Text(
-                                text = "Custom selectable speed (0.25x–2.50x) & pitch shift",
+                                text = stringResource(R.string.dsp_speed_custom_sub),
                                 style = MaterialTheme.typography.bodySmall,
                                 color = MutedSteel,
                                 maxLines = 1,
@@ -799,7 +823,7 @@ fun DspConsoleScreen(
                     value = newPresetName,
                     onValueChange = { newPresetName = it },
                     singleLine = true,
-                    placeholder = { Text("e.g. LATE NIGHT IEM", color = MutedSteel) },
+                    placeholder = { Text(stringResource(R.string.dsp_preset_placeholder), color = MutedSteel) },
                     colors = OutlinedTextFieldDefaults.colors(
                         focusedBorderColor = CyberYellow,
                         unfocusedBorderColor = SteelBorder,

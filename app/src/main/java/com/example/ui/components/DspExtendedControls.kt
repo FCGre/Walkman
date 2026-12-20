@@ -35,10 +35,12 @@ import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.example.R
 import com.example.model.AutoEqProfile
 import com.example.model.DspConfig
 import com.example.model.ParametricBand
@@ -97,7 +99,7 @@ fun DspPlaybackEngineCard(
             verticalArrangement = Arrangement.spacedBy(10.dp)
         ) {
             Text(
-                text = "PLAYBACK & TRANSITIONS",
+                text = stringResource(R.string.dsp_ext_playback_title),
                 style = MaterialTheme.typography.titleMedium,
                 color = NeonCyan,
                 maxLines = 1,
@@ -112,7 +114,7 @@ fun DspPlaybackEngineCard(
                     verticalAlignment = Alignment.CenterVertically
                 ) {
                     Text(
-                        text = "GAPLESS / CROSSFADE",
+                        text = stringResource(R.string.dsp_ext_gapless_crossfade),
                         style = MaterialTheme.typography.bodyMedium,
                         color = BoneWhite,
                         maxLines = 1,
@@ -157,14 +159,14 @@ fun DspPlaybackEngineCard(
             ) {
                 Column(modifier = Modifier.weight(1f)) {
                     Text(
-                        text = "SKIP SILENCE",
+                        text = stringResource(R.string.dsp_ext_skip_silence),
                         style = MaterialTheme.typography.bodyMedium,
                         color = BoneWhite,
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis
                     )
                     Text(
-                        text = "Trims dead air between tracks & podcasts",
+                        text = stringResource(R.string.dsp_ext_skip_silence_sub),
                         style = MaterialTheme.typography.bodySmall,
                         color = MutedSteel,
                         maxLines = 1,
@@ -196,7 +198,7 @@ fun DspPlaybackEngineCard(
                     verticalAlignment = Alignment.CenterVertically
                 ) {
                     Text(
-                        text = "FINE NIGHT VOLUME",
+                        text = stringResource(R.string.dsp_ext_fine_volume),
                         style = MaterialTheme.typography.bodyMedium,
                         color = BoneWhite,
                         maxLines = 1,
@@ -314,7 +316,7 @@ fun DspStereoCalibrationCard(
                 verticalAlignment = Alignment.CenterVertically
             ) {
                 Text(
-                    text = "STEREO ROUTING & BALANCE",
+                    text = stringResource(R.string.dsp_ext_stereo_title),
                     style = MaterialTheme.typography.titleMedium,
                     color = CyberYellow,
                     maxLines = 1,
@@ -342,7 +344,7 @@ fun DspStereoCalibrationCard(
                     verticalAlignment = Alignment.CenterVertically
                 ) {
                     Text(
-                        text = "L / R BALANCE",
+                        text = stringResource(R.string.dsp_ext_lr_balance),
                         style = MaterialTheme.typography.bodyMedium,
                         color = BoneWhite
                     )
@@ -377,14 +379,14 @@ fun DspStereoCalibrationCard(
             ) {
                 Column(modifier = Modifier.weight(1f)) {
                     Text(
-                        text = "MONO DOWNMIX",
+                        text = stringResource(R.string.dsp_ext_mono_downmix),
                         style = MaterialTheme.typography.bodyMedium,
                         color = BoneWhite,
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis
                     )
                     Text(
-                        text = "Sum L+R cleanly for single-earbud listening",
+                        text = stringResource(R.string.dsp_ext_mono_downmix_sub),
                         style = MaterialTheme.typography.bodySmall,
                         color = MutedSteel,
                         maxLines = 1,
@@ -465,7 +467,7 @@ fun DspParametricAutoEqCard(
                 )
                 Column(modifier = Modifier.weight(1f)) {
                     Text(
-                        text = "PARAMETRIC & AUTOEQ",
+                        text = stringResource(R.string.dsp_ext_parametric_title),
                         style = MaterialTheme.typography.titleMedium,
                         color = if (dspConfig.parametricEnabled) SignalGreen else BoneWhite,
                         maxLines = 1,
@@ -596,12 +598,12 @@ fun DspParametricAutoEqCard(
                     ) {
                         Icon(
                             imageVector = WalkmanIcons.FileUpload,
-                            contentDescription = "Import AutoEQ TXT",
+                            contentDescription = stringResource(R.string.cd_import_autoeq),
                             tint = NeonCyan,
                             modifier = Modifier.size(15.dp)
                         )
                         Text(
-                            text = "IMPORT .TXT",
+                            text = stringResource(R.string.dsp_ext_import_txt),
                             style = MaterialTheme.typography.labelSmall,
                             color = NeonCyan,
                             maxLines = 1,
@@ -874,7 +876,7 @@ fun DspHardwareEngineCard(
                 )
                 Column(modifier = Modifier.weight(1f)) {
                     Text(
-                        text = "HARDWARE ENGINE",
+                        text = stringResource(R.string.dsp_ext_hardware_engine),
                         style = MaterialTheme.typography.titleMedium,
                         color = tierColor,
                         maxLines = 1,
@@ -1000,7 +1002,7 @@ fun DspHardwareEngineCard(
                         verticalAlignment = Alignment.CenterVertically
                     ) {
                         Text(
-                            text = "BG PLAYBACK",
+                            text = stringResource(R.string.dsp_ext_bg_playback),
                             style = MaterialTheme.typography.labelMedium,
                             color = BoneWhite,
                             maxLines = 1,
@@ -1038,7 +1040,7 @@ fun DspHardwareEngineCard(
                     testTag = "dsp_battery_settings_button"
                 ) {
                     Text(
-                        text = "BATTERY",
+                        text = stringResource(R.string.dsp_ext_battery),
                         style = MaterialTheme.typography.labelSmall.copy(fontSize = 10.sp),
                         color = if (hardwareProfile.isIgnoringBatteryOptimizations) SignalGreen else PhosphorAmber,
                         maxLines = 1,

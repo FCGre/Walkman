@@ -537,16 +537,18 @@ class KuroDeckViewModel(
                 runCatching { libraryRepository.migrateFromDataStoreIfNeeded() }
             }
 
-            val savedDsp = runCatching { prefs.dspConfigFlow.first() }.getOrDefault(DspConfig())
-            val savedTheme = runCatching { prefs.themeModeFlow.first() }.getOrDefault(NeoThemeMode.REPLACED_EMBER)
-            val savedPersianFontId = runCatching { prefs.persianFontStyleFlow.first() }.getOrDefault("auto")
-            val savedAppSettings = runCatching { prefs.appSettingsFlow.first() }.getOrDefault(com.example.data.AppSettings())
-            val savedPerfMode = runCatching { prefs.performanceModeFlow.first() }.getOrDefault(com.example.util.PerformanceMode.AUTO)
-            val savedShuffle = runCatching { prefs.shuffleEnabledFlow.first() }.getOrDefault(false)
-            val savedRepeat = runCatching { prefs.repeatModeFlow.first() }.getOrDefault(Player.REPEAT_MODE_ALL)
-            val savedCustomPresets = runCatching { prefs.customEqPresetsFlow.first() }.getOrDefault(emptyList())
-            val savedExcludedFolders = runCatching { prefs.excludedFoldersFlow.first() }.getOrDefault(emptySet())
-            val savedMinDurationSec = runCatching { prefs.minTrackDurationSecFlow.first() }.getOrDefault(0)
+            val startupPrefs = runCatching { prefs.loadStartupPreferencesSnapshot() }
+                .getOrDefault(com.example.data.KuroDeckPreferences.StartupPreferencesSnapshot())
+            val savedDsp = startupPrefs.dspConfig
+            val savedTheme = startupPrefs.themeMode
+            val savedPersianFontId = startupPrefs.persianFontStyleId
+            val savedAppSettings = startupPrefs.appSettings
+            val savedPerfMode = startupPrefs.performanceMode
+            val savedShuffle = startupPrefs.shuffleEnabled
+            val savedRepeat = startupPrefs.repeatMode
+            val savedCustomPresets = startupPrefs.customEqPresets
+            val savedExcludedFolders = startupPrefs.excludedFolders
+            val savedMinDurationSec = startupPrefs.minTrackDurationSec
             val savedPlaylists = withContext(Dispatchers.IO) { libraryRepository.getAllPlaylists() }
             val savedBookmarks = withContext(Dispatchers.IO) { libraryRepository.getAllBookmarks() }
             val savedPlayStats = withContext(Dispatchers.IO) { libraryRepository.getAllPlayStats() }
@@ -612,10 +614,10 @@ class KuroDeckViewModel(
                 runCatching { libraryRepository.loadCachedTracks(context) }.getOrDefault(emptyList())
             }
             if (cachedTracks.isNotEmpty() && _uiState.value.tracks.isEmpty()) {
-                val savedFavs = runCatching { prefs.favoriteIdsFlow.first() }.getOrDefault(emptySet())
+                val savedFavs = startupPrefs.favoriteIds
                 AudioEngineBus.cachedFavoriteIds = savedFavs
-                val lastId = runCatching { prefs.lastTrackIdFlow.first() }.getOrNull()
-                val lastPos = runCatching { prefs.lastPositionMsFlow.first() }.getOrDefault(0L)
+                val lastId = startupPrefs.lastTrackId
+                val lastPos = startupPrefs.lastPositionMs
                 val minDurMs = savedMinDurationSec * 1000L
                 val cachedFolders = cachedTracks.map { it.folderName }.filter { it.isNotBlank() }.distinct().sorted()
                 val filteredCache = cachedTracks.filter { t ->
@@ -1285,7 +1287,7 @@ class KuroDeckViewModel(
 
             if (merged.isNotEmpty()) {
                 safeScope.launch(Dispatchers.IO) {
-                    libraryRepository.saveCachedTracks(merged)
+                    libraryRepository.syncCachedTracksDelta(merged)
                 }
             }
 
@@ -1309,7 +1311,7 @@ class KuroDeckViewModel(
                             )
                         }
                         safeScope.launch(Dispatchers.IO) {
-                            libraryRepository.saveCachedTracks(_uiState.value.tracks)
+                            libraryRepository.syncCachedTracksDelta(_uiState.value.tracks)
                         }
                         _uiState.value.currentTrack?.let { cur ->
                             if (cur.id in inspected) {
@@ -1341,18 +1343,17 @@ class KuroDeckViewModel(
 
         // Defer heavy background asset extraction by 220ms so the cassette slide & skip button
         // animations run at locked 60-120fps on frame 0 with zero disk/CPU contention.
-        if (_uiState.value.themeMode == NeoThemeMode.DYNAMIC_COVER) {
-            paletteJob?.cancel()
-            paletteJob = safeScope.launch {
-                delay(220L)
-                val extracted = DynamicPaletteExtractor.extractFromTrack(
-                    context = getApplication(),
-                    artworkUri = track.artworkUri,
-                    fallbackResId = track.coverResId ?: R.drawable.img_walkman_cover_notif
-                )
-                if (extracted != null) {
-                    _uiState.update { it.copy(dynamicPalette = extracted) }
-                }
+        paletteJob?.cancel()
+        paletteJob = safeScope.launch {
+            delay(220L)
+            val extracted = DynamicPaletteExtractor.extractFromTrack(
+                context = getApplication(),
+                artworkUri = track.artworkUri,
+                fallbackResId = track.coverResId ?: R.drawable.img_walkman_cover_notif
+            )
+            AudioEngineBus.publishAmbientCoverColor(extracted?.darkTint)
+            if (extracted != null && _uiState.value.themeMode == NeoThemeMode.DYNAMIC_COVER) {
+                _uiState.update { it.copy(dynamicPalette = extracted) }
             }
         }
 

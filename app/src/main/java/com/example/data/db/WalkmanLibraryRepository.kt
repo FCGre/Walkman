@@ -207,6 +207,36 @@ class WalkmanLibraryRepository(
         }
     }
 
+    /**
+     * Incrementally syncs Room cached tracks and FTS4 index by deleting only removed IDs
+     * and upserting only added or modified track rows.
+     */
+    suspend fun syncCachedTracksDelta(tracks: List<AudioTrack>) {
+        runCatching {
+            val desired = tracks
+                .asSequence()
+                .filter { !it.isCueChapter }
+                .take(5000)
+                .map { CachedTrackEntity.fromDomain(it) }
+                .toList()
+            val desiredById = desired.associateBy { it.id }
+            val existingById = dao.getAllCachedTracks().associateBy { it.id }
+
+            val removedIds = existingById.keys.filter { it !in desiredById }
+            if (removedIds.isNotEmpty()) {
+                removedIds.chunked(500).forEach { chunk ->
+                    dao.deleteCachedTracksByIds(chunk)
+                }
+            }
+            val changed = desired.filter { row -> existingById[row.id] != row }
+            if (changed.isNotEmpty()) {
+                changed.chunked(500).forEach { chunk ->
+                    dao.upsertCachedTracks(chunk)
+                }
+            }
+        }
+    }
+
     suspend fun patchCachedTrack(track: AudioTrack) {
         if (track.isCueChapter) return
         runCatching {

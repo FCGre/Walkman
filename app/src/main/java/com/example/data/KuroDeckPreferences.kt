@@ -103,6 +103,8 @@ class KuroDeckPreferences(context: Context) {
         val PREAMP_DB = floatPreferencesKey("dsp_preamp_db")
         val STEREO_WIDTH = floatPreferencesKey("dsp_stereo_width")
         val TAPE_WARMTH = floatPreferencesKey("dsp_tape_warmth")
+        val SUB_BASS_EXCITER = floatPreferencesKey("dsp_sub_bass_exciter")
+        val SIDE_HIGH_SHELF_DB = floatPreferencesKey("dsp_side_high_shelf_db")
         val CROSSFEED = floatPreferencesKey("dsp_crossfeed")
         val SOFT_LIMITER = booleanPreferencesKey("dsp_soft_limiter")
         val REPLAY_GAIN_ENABLED = booleanPreferencesKey("dsp_replay_gain_enabled")
@@ -190,6 +192,8 @@ class KuroDeckPreferences(context: Context) {
             preampDb = prefs[Keys.PREAMP_DB] ?: 0f,
             stereoWidth = prefs[Keys.STEREO_WIDTH] ?: 1.0f,
             tapeWarmth = prefs[Keys.TAPE_WARMTH] ?: 0.0f,
+            subBassExciter = (prefs[Keys.SUB_BASS_EXCITER] ?: 0.0f).coerceIn(0f, 1f),
+            sideHighShelfDb = (prefs[Keys.SIDE_HIGH_SHELF_DB] ?: 0.0f).coerceIn(0f, 6f),
             crossfeedAmount = prefs[Keys.CROSSFEED] ?: 0.0f,
             softClipLimiter = prefs[Keys.SOFT_LIMITER] ?: true,
             replayGainEnabled = prefs[Keys.REPLAY_GAIN_ENABLED] ?: false,
@@ -323,6 +327,119 @@ class KuroDeckPreferences(context: Context) {
         }
     }
 
+    /**
+     * Reads all startup preferences in a single DataStore emission instead of 13+ separate flow.first() calls.
+     */
+    data class StartupPreferencesSnapshot(
+        val dspConfig: DspConfig = DspConfig(),
+        val themeMode: NeoThemeMode = NeoThemeMode.REPLACED_EMBER,
+        val persianFontStyleId: String = "auto",
+        val appSettings: AppSettings = AppSettings(),
+        val performanceMode: PerformanceMode = PerformanceMode.AUTO,
+        val shuffleEnabled: Boolean = false,
+        val repeatMode: Int = Player.REPEAT_MODE_ALL,
+        val customEqPresets: List<com.example.model.EqPreset> = emptyList(),
+        val excludedFolders: Set<String> = emptySet(),
+        val minTrackDurationSec: Int = 0,
+        val favoriteIds: Set<String> = emptySet(),
+        val lastTrackId: String? = null,
+        val lastPositionMs: Long = 0L
+    )
+
+    suspend fun loadStartupPreferencesSnapshot(): StartupPreferencesSnapshot {
+        val prefs = safeFirstPrefs()
+        val bands = prefs[Keys.EQ_BANDS_CSV]
+            ?.split(",")
+            ?.mapNotNull { it.toFloatOrNull() }
+            ?.takeIf { it.size == 10 }
+            ?: DspConfig.FLAT_BANDS
+        val parametricBands = prefs[Keys.PARAMETRIC_BANDS_RAW]
+            ?.let { deserializeParametricBands(it) }
+            ?.takeIf { it.size == 5 }
+            ?: DspConfig.DEFAULT_PARAMETRIC_BANDS
+        val savedSpeed = (prefs[Keys.PLAYBACK_SPEED] ?: 1.0f).coerceIn(0.25f, 2.5f)
+        val savedPitch = (prefs[Keys.PLAYBACK_PITCH] ?: 1.0f).coerceIn(0.5f, 2.0f)
+        val dsp = DspConfig(
+            pureDirectBypass = prefs[Keys.PURE_DIRECT] ?: false,
+            eqEnabled = prefs[Keys.EQ_ENABLED] ?: true,
+            eqPresetId = prefs[Keys.EQ_PRESET_ID] ?: "flat",
+            bandGainsDb = bands,
+            preampDb = prefs[Keys.PREAMP_DB] ?: 0f,
+            stereoWidth = prefs[Keys.STEREO_WIDTH] ?: 1.0f,
+            tapeWarmth = prefs[Keys.TAPE_WARMTH] ?: 0.0f,
+            subBassExciter = (prefs[Keys.SUB_BASS_EXCITER] ?: 0.0f).coerceIn(0f, 1f),
+            sideHighShelfDb = (prefs[Keys.SIDE_HIGH_SHELF_DB] ?: 0.0f).coerceIn(0f, 6f),
+            crossfeedAmount = prefs[Keys.CROSSFEED] ?: 0.0f,
+            softClipLimiter = prefs[Keys.SOFT_LIMITER] ?: true,
+            replayGainEnabled = prefs[Keys.REPLAY_GAIN_ENABLED] ?: false,
+            replayGainTargetDb = prefs[Keys.REPLAY_GAIN_TARGET_DB] ?: -14.0f,
+            autoDeviceProfiles = prefs[Keys.AUTO_DEVICE_PROFILES] ?: true,
+            playbackSpeed = savedSpeed,
+            playbackPitch = savedPitch,
+            chronosActive = kotlin.math.abs(savedSpeed - 1.0f) > 0.01f || kotlin.math.abs(savedPitch - 1.0f) > 0.01f,
+            channelBalance = prefs[Keys.CHANNEL_BALANCE] ?: 0f,
+            monoDownmix = prefs[Keys.MONO_DOWNMIX] ?: false,
+            crossfadeSeconds = prefs[Keys.CROSSFADE_SEC] ?: 0,
+            skipSilenceEnabled = prefs[Keys.SKIP_SILENCE] ?: false,
+            fineVolumeGain = prefs[Keys.FINE_VOLUME] ?: 1.0f,
+            parametricEnabled = prefs[Keys.PARAMETRIC_ENABLED] ?: false,
+            autoEqProfileId = prefs[Keys.AUTO_EQ_PROFILE_ID] ?: "none",
+            parametricBands = parametricBands,
+            nightModeDrc = prefs[Keys.NIGHT_MODE_DRC] ?: false
+        )
+        val legacyHapticsOn = prefs[Keys.HAPTICS_ENABLED] ?: true
+        val savedStrength = prefs[Keys.HAPTIC_STRENGTH]?.let { HapticStrength.fromId(it) }
+            ?: if (legacyHapticsOn) HapticStrength.MEDIUM else HapticStrength.OFF
+        val appSettings = AppSettings(
+            hapticStrength = savedStrength,
+            crtScanlinesEnabled = prefs[Keys.CRT_SCANLINES_ENABLED] ?: true,
+            keepScreenOn = prefs[Keys.KEEP_SCREEN_ON] ?: false,
+            pauseOnHeadsetDisconnect = prefs[Keys.PAUSE_ON_DISCONNECT] ?: true,
+            autoResumeOnHeadsetConnect = prefs[Keys.AUTO_RESUME_HEADSET] ?: false,
+            resumeLastPosition = prefs[Keys.RESUME_LAST_POSITION] ?: true,
+            hardwareOffloadEnabled = prefs[Keys.HARDWARE_OFFLOAD_ENABLED] ?: true,
+            lossyHeadroomGuard = prefs[Keys.LOSSY_HEADROOM_GUARD] ?: true,
+            visualizerPeakHold = prefs[Keys.VISUALIZER_PEAK_HOLD] ?: true,
+            visualizerSensitivity = (prefs[Keys.VISUALIZER_SENSITIVITY] ?: 1.0f).coerceIn(0.6f, 1.5f),
+            hideShortClips = prefs[Keys.HIDE_SHORT_CLIPS] ?: false,
+            seekStepSeconds = (prefs[Keys.SEEK_STEP_SECONDS] ?: 10).coerceIn(5, 30),
+            mechanicalSfxEnabled = prefs[Keys.MECHANICAL_SFX_ENABLED] ?: true,
+            floatOutputEnabled = prefs[Keys.FLOAT_OUTPUT_ENABLED] ?: false,
+            usbDacDirectRateEnabled = prefs[Keys.USB_DAC_DIRECT_RATE] ?: true,
+            dolbyAtmosEnabled = prefs[Keys.DOLBY_ATMOS_ENABLED] ?: true,
+            oledPureBlack = prefs[Keys.OLED_PURE_BLACK] ?: false,
+            deckCassetteView = prefs[Keys.DECK_CASSETTE_VIEW] ?: false,
+            volumeLongPressSkip = prefs[Keys.VOLUME_LONG_PRESS_SKIP] ?: false
+        )
+        val savedRepeat = prefs[Keys.REPEAT_MODE] ?: Player.REPEAT_MODE_ALL
+        val repeatMode = if (savedRepeat == Player.REPEAT_MODE_OFF || savedRepeat == Player.REPEAT_MODE_ONE || savedRepeat == Player.REPEAT_MODE_ALL) {
+            savedRepeat
+        } else Player.REPEAT_MODE_ALL
+        val explicitMinDur = prefs[Keys.MIN_TRACK_DURATION_SEC]
+        val minDur = when {
+            explicitMinDur != null -> explicitMinDur.coerceIn(0, 300)
+            prefs[Keys.HIDE_SHORT_CLIPS] == true -> 30
+            else -> 0
+        }
+        return StartupPreferencesSnapshot(
+            dspConfig = dsp,
+            themeMode = NeoThemeMode.entries.firstOrNull { it.id == prefs[Keys.THEME_MODE_ID] } ?: NeoThemeMode.REPLACED_EMBER,
+            persianFontStyleId = prefs[Keys.PERSIAN_FONT_STYLE] ?: "auto",
+            appSettings = appSettings,
+            performanceMode = PerformanceMode.fromId(prefs[Keys.PERFORMANCE_MODE]),
+            shuffleEnabled = prefs[Keys.SHUFFLE_ENABLED] ?: false,
+            repeatMode = repeatMode,
+            customEqPresets = (prefs[Keys.CUSTOM_EQ_PRESETS] ?: emptySet())
+                .mapNotNull { deserializeCustomEqPreset(it) }
+                .sortedBy { it.name.lowercase() },
+            excludedFolders = prefs[Keys.EXCLUDED_FOLDERS] ?: emptySet(),
+            minTrackDurationSec = minDur,
+            favoriteIds = prefs[Keys.FAVORITE_IDS] ?: emptySet(),
+            lastTrackId = prefs[Keys.LAST_TRACK_ID],
+            lastPositionMs = prefs[Keys.LAST_POSITION_MS] ?: 0L
+        )
+    }
+
     suspend fun saveDspConfig(config: DspConfig) {
         safeEdit { prefs ->
             prefs[Keys.PURE_DIRECT] = config.pureDirectBypass
@@ -332,6 +449,8 @@ class KuroDeckPreferences(context: Context) {
             prefs[Keys.PREAMP_DB] = config.preampDb
             prefs[Keys.STEREO_WIDTH] = config.stereoWidth
             prefs[Keys.TAPE_WARMTH] = config.tapeWarmth
+            prefs[Keys.SUB_BASS_EXCITER] = config.subBassExciter
+            prefs[Keys.SIDE_HIGH_SHELF_DB] = config.sideHighShelfDb
             prefs[Keys.CROSSFEED] = config.crossfeedAmount
             prefs[Keys.SOFT_LIMITER] = config.softClipLimiter
             prefs[Keys.REPLAY_GAIN_ENABLED] = config.replayGainEnabled

@@ -7,6 +7,14 @@ import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.spring
+import androidx.compose.foundation.gestures.Orientation
+import androidx.compose.foundation.gestures.draggable
+import androidx.compose.foundation.gestures.rememberDraggableState
+import androidx.compose.foundation.layout.offset
+import androidx.compose.ui.unit.IntOffset
+import kotlin.math.roundToInt
 import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
@@ -125,6 +133,7 @@ fun VaultScreen(
     onExportPlaylistM3u8: (UserPlaylist) -> Unit = {},
     onAttachLrcForTrack: (AudioTrack) -> Unit,
     onEditTrackTags: (AudioTrack) -> Unit = {},
+    onOpenTrackDetails: (AudioTrack) -> Unit = {},
     onOpenStats: () -> Unit = {},
     onRequestStorageOrRescan: () -> Unit,
     onImportFilesClick: () -> Unit,
@@ -520,7 +529,7 @@ fun VaultScreen(
                             modifier = Modifier.size(15.dp)
                         )
                         Text(
-                            text = "GRANT AUDIO ACCESS TO SCAN DEVICE",
+                            text = stringResource(R.string.vault_grant_scan),
                             style = MaterialTheme.typography.labelLarge.copy(fontSize = 11.sp),
                             color = VoidBlack,
                             maxLines = 1,
@@ -536,7 +545,8 @@ fun VaultScreen(
                         .fillMaxWidth()
                         .height(2.5.dp),
                     color = CyberYellow,
-                    trackColor = SteelBorder
+                    trackColor = SteelBorder,
+                    gapSize = 0.dp
                 )
             }
 
@@ -821,6 +831,7 @@ fun VaultScreen(
                                 },
                                 onToggleFavorite = { onToggleFavorite(track.id) },
                                 onOpenActions = { actionMenuTrack = track },
+                                onSwipePlayNext = { onPlayNext(track) },
                                 modifier = Modifier.animateItem()
                             )
                         }
@@ -918,7 +929,7 @@ fun VaultScreen(
                                     modifier = Modifier.size(16.dp)
                                 )
                                 Text(
-                                    text = "PLAY",
+                                    text = stringResource(R.string.vault_btn_play),
                                     style = MaterialTheme.typography.labelLarge,
                                     color = VoidBlack
                                 )
@@ -970,6 +981,7 @@ fun VaultScreen(
                                 onClick = { onSelectTrackFromSubset(activeGroup.tracks, track) },
                                 onToggleFavorite = { onToggleFavorite(track.id) },
                                 onOpenActions = { actionMenuTrack = track },
+                                onSwipePlayNext = { onPlayNext(track) },
                                 onRemoveFromPlaylist = if (activeGroup.isPlaylist) {
                                     { onRemoveTrackFromPlaylist(activeGroup.id, track.id) }
                                 } else null,
@@ -1037,7 +1049,7 @@ fun VaultScreen(
                             verticalAlignment = Alignment.CenterVertically
                         ) {
                             Text(
-                                text = "STORAGE",
+                                text = stringResource(R.string.vault_storage_root),
                                 style = MaterialTheme.typography.labelSmall,
                                 color = if (folderTreePath.isEmpty()) CyberYellow else NeonCyan,
                                 modifier = Modifier
@@ -1159,6 +1171,7 @@ fun VaultScreen(
                                     onClick = { onSelectTrackFromSubset(treeLevel.directTracks, track) },
                                     onToggleFavorite = { onToggleFavorite(track.id) },
                                     onOpenActions = { actionMenuTrack = track },
+                                    onSwipePlayNext = { onPlayNext(track) },
                                     modifier = Modifier.animateItem()
                                 )
                             }
@@ -1205,7 +1218,7 @@ fun VaultScreen(
                                                 modifier = Modifier.size(16.dp)
                                             )
                                             Text(
-                                                text = "NEW PLAYLIST",
+                                                text = stringResource(R.string.vault_btn_new_playlist),
                                                 style = MaterialTheme.typography.labelLarge.copy(fontSize = 11.sp),
                                                 color = CyberYellow,
                                                 maxLines = 1,
@@ -1235,7 +1248,7 @@ fun VaultScreen(
                                                 modifier = Modifier.size(16.dp)
                                             )
                                             Text(
-                                                text = "IMPORT .M3U8",
+                                                text = stringResource(R.string.vault_btn_import_m3u8),
                                                 style = MaterialTheme.typography.labelLarge.copy(fontSize = 11.sp),
                                                 color = NeonCyan,
                                                 maxLines = 1,
@@ -1375,7 +1388,7 @@ fun VaultScreen(
                                             testTag = "vault_tablet_group_play_all"
                                         ) {
                                             Text(
-                                                text = "PLAY",
+                                                text = stringResource(R.string.vault_btn_play),
                                                 style = MaterialTheme.typography.labelLarge,
                                                 color = VoidBlack,
                                                 modifier = Modifier.padding(horizontal = 12.dp)
@@ -1409,6 +1422,7 @@ fun VaultScreen(
                                                 onClick = { onSelectTrackFromSubset(detailGroup.tracks, track) },
                                                 onToggleFavorite = { onToggleFavorite(track.id) },
                                                 onOpenActions = { actionMenuTrack = track },
+                                                onSwipePlayNext = { onPlayNext(track) },
                                                 onRemoveFromPlaylist = if (detailGroup.isPlaylist) {
                                                     { onRemoveTrackFromPlaylist(detailGroup.id, track.id) }
                                                 } else null,
@@ -1450,7 +1464,7 @@ fun VaultScreen(
                                     modifier = Modifier.size(16.dp)
                                 )
                                 Text(
-                                    text = "NEW PLAYLIST",
+                                    text = stringResource(R.string.vault_btn_new_playlist),
                                     style = MaterialTheme.typography.labelLarge.copy(fontSize = 11.sp),
                                     color = CyberYellow,
                                     maxLines = 1,
@@ -1480,7 +1494,7 @@ fun VaultScreen(
                                     modifier = Modifier.size(16.dp)
                                 )
                                 Text(
-                                    text = "IMPORT .M3U8",
+                                    text = stringResource(R.string.vault_btn_import_m3u8),
                                     style = MaterialTheme.typography.labelLarge.copy(fontSize = 11.sp),
                                     color = NeonCyan,
                                     maxLines = 1,
@@ -1754,6 +1768,14 @@ fun VaultScreen(
                         onEditTrackTags(track)
                         actionMenuTrack = null
                     }
+                    TrackActionRow(
+                        icon = WalkmanIcons.Info,
+                        label = stringResource(R.string.vault_action_details),
+                        accent = NeonCyan
+                    ) {
+                        onOpenTrackDetails(track)
+                        actionMenuTrack = null
+                    }
                     if (track.id.startsWith("local_")) {
                         TrackActionRow(
                             icon = WalkmanIcons.Close,
@@ -1847,13 +1869,13 @@ fun VaultScreen(
             accentColor = CyberYellow,
             secondaryAccent = NeonCyan,
             title = {
-                Text("ADD TO PLAYLIST", style = MaterialTheme.typography.titleMedium, color = CyberYellow)
+                Text(stringResource(R.string.vault_add_to_playlist), style = MaterialTheme.typography.titleMedium, color = CyberYellow)
             },
             content = {
                 Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     if (playlists.isEmpty()) {
                         Text(
-                            text = "No playlists yet. Create one first!",
+                            text = stringResource(R.string.vault_no_playlists),
                             style = MaterialTheme.typography.bodySmall,
                             color = MutedSteel
                         )
@@ -1872,7 +1894,7 @@ fun VaultScreen(
                     Spacer(modifier = Modifier.height(4.dp))
                     TrackActionRow(
                         icon = WalkmanIcons.Add,
-                        label = "CREATE NEW PLAYLIST",
+                        label = stringResource(R.string.vault_create_new_playlist),
                         accent = NeonCyan
                     ) {
                         playlistPickerTrack = null
@@ -1896,7 +1918,7 @@ fun VaultScreen(
             secondaryAccent = NeonCyan,
             title = {
                 Text(
-                    text = "ADD ${selectedTrackIds.size} TRACKS TO PLAYLIST",
+                    text = stringResource(R.string.vault_add_n_to_playlist, selectedTrackIds.size),
                     style = MaterialTheme.typography.titleMedium,
                     color = CyberYellow
                 )
@@ -1905,7 +1927,7 @@ fun VaultScreen(
                 Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     if (playlists.isEmpty()) {
                         Text(
-                            text = "No playlists yet. Create one first!",
+                            text = stringResource(R.string.vault_no_playlists),
                             style = MaterialTheme.typography.bodySmall,
                             color = MutedSteel
                         )
@@ -1926,7 +1948,7 @@ fun VaultScreen(
                     Spacer(modifier = Modifier.height(4.dp))
                     TrackActionRow(
                         icon = WalkmanIcons.Add,
-                        label = "CREATE NEW PLAYLIST",
+                        label = stringResource(R.string.vault_create_new_playlist),
                         accent = NeonCyan
                     ) {
                         showBatchPlaylistPicker = false
@@ -2125,47 +2147,115 @@ private fun VaultTrackCard(
     isSelected: Boolean = false,
     onLongClick: (() -> Unit)? = null,
     onRemoveFromPlaylist: (() -> Unit)? = null,
+    onSwipePlayNext: (() -> Unit)? = null,
     modifier: Modifier = Modifier
 ) {
     val coverSize = if (compactWidth) 44.dp else 50.dp
     val actionBtnSize = if (compactWidth) 36.dp else 40.dp
+    val scope = rememberCoroutineScope()
+    val haptics = com.example.ui.components.rememberCyberHaptics()
+    val offsetX = remember(track.id) { Animatable(0f) }
+    val swipeThresholdPx = 148f
+    var thresholdCrossed by remember(track.id) { mutableStateOf(false) }
 
-    CyberPanel(
+    Box(
         modifier = modifier
             .fillMaxWidth()
-            .combinedClickable(
-                onClick = onClick,
-                onLongClick = onLongClick
-            )
-            .testTag("track_card_${track.id}"),
-        borderColor = when {
-            isSelected -> NeonCyan
-            isCurrent -> CyberYellow
-            else -> SteelBorder
-        },
-        glowAccent = when {
-            isSelected -> NeonCyan
-            isCurrent -> CyberYellow
-            else -> null
-        },
-        pulseBorder = isCurrent && isPlaying,
-        cutSize = 9.dp
+            .clip(cyberCutShape(9.dp))
     ) {
-        Row(
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(start = 8.dp, end = 4.dp, top = 8.dp, bottom = 8.dp),
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(if (compactWidth) 7.dp else 9.dp)
-        ) {
-            if (multiSelectMode) {
+        if (onSwipePlayNext != null && offsetX.value > 2f) {
+            val ready = offsetX.value >= swipeThresholdPx
+            Row(
+                modifier = Modifier
+                    .matchParentSize()
+                    .background(if (ready) NeonCyan.copy(alpha = 0.28f) else NeonCyan.copy(alpha = 0.12f))
+                    .border(
+                        1.dp,
+                        if (ready) NeonCyan else NeonCyan.copy(alpha = 0.45f),
+                        cyberCutShape(9.dp)
+                    )
+                    .padding(horizontal = 14.dp),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(6.dp)
+            ) {
                 Icon(
-                    imageVector = if (isSelected) WalkmanIcons.CheckBox else WalkmanIcons.CheckBoxOutlineBlank,
-                    contentDescription = if (isSelected) "Selected" else "Not selected",
-                    tint = if (isSelected) NeonCyan else MutedSteel,
-                    modifier = Modifier.size(22.dp)
+                    imageVector = WalkmanIcons.QueueMusic,
+                    contentDescription = null,
+                    tint = if (ready) CyberYellow else NeonCyan,
+                    modifier = Modifier.size(18.dp)
+                )
+                Text(
+                    text = stringResource(R.string.vault_swipe_play_next),
+                    style = MaterialTheme.typography.labelSmall.copy(fontSize = 10.sp),
+                    color = if (ready) CyberYellow else NeonCyan,
+                    maxLines = 1,
+                    softWrap = false
                 )
             }
+        }
+
+        CyberPanel(
+            modifier = Modifier
+                .fillMaxWidth()
+                .offset { IntOffset(offsetX.value.roundToInt(), 0) }
+                .draggable(
+                    orientation = Orientation.Horizontal,
+                    enabled = onSwipePlayNext != null && !multiSelectMode,
+                    state = rememberDraggableState { delta ->
+                        val next = (offsetX.value + delta).coerceIn(0f, swipeThresholdPx + 56f)
+                        if (next >= swipeThresholdPx && !thresholdCrossed) {
+                            thresholdCrossed = true
+                            haptics.click()
+                        } else if (next < swipeThresholdPx && thresholdCrossed) {
+                            thresholdCrossed = false
+                        }
+                        scope.launch { offsetX.snapTo(next) }
+                    },
+                    onDragStopped = {
+                        val trigger = offsetX.value >= swipeThresholdPx
+                        thresholdCrossed = false
+                        if (trigger && onSwipePlayNext != null) {
+                            haptics.transportSnap()
+                            onSwipePlayNext()
+                        }
+                        scope.launch {
+                            offsetX.animateTo(0f, animationSpec = spring(stiffness = 520f))
+                        }
+                    }
+                )
+                .combinedClickable(
+                    onClick = onClick,
+                    onLongClick = onLongClick
+                )
+                .testTag("track_card_${track.id}"),
+            borderColor = when {
+                isSelected -> NeonCyan
+                isCurrent -> CyberYellow
+                else -> SteelBorder
+            },
+            glowAccent = when {
+                isSelected -> NeonCyan
+                isCurrent -> CyberYellow
+                else -> null
+            },
+            pulseBorder = isCurrent && isPlaying,
+            cutSize = 9.dp
+        ) {
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(start = 8.dp, end = 4.dp, top = 8.dp, bottom = 8.dp),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(if (compactWidth) 7.dp else 9.dp)
+            ) {
+                if (multiSelectMode) {
+                    Icon(
+                        imageVector = if (isSelected) WalkmanIcons.CheckBox else WalkmanIcons.CheckBoxOutlineBlank,
+                        contentDescription = stringResource(if (isSelected) R.string.cd_selected else R.string.cd_not_selected),
+                        tint = if (isSelected) NeonCyan else MutedSteel,
+                        modifier = Modifier.size(22.dp)
+                    )
+                }
             Box(
                 modifier = Modifier
                     .size(coverSize)
@@ -2264,7 +2354,7 @@ private fun VaultTrackCard(
                     ) {
                         Icon(
                             imageVector = WalkmanIcons.Close,
-                            contentDescription = "Remove from Playlist",
+                            contentDescription = stringResource(R.string.cd_remove_playlist),
                             tint = KatanaCrimson,
                             modifier = Modifier.size(18.dp)
                         )
@@ -2278,13 +2368,14 @@ private fun VaultTrackCard(
                     ) {
                         Icon(
                             imageVector = WalkmanIcons.MoreVert,
-                            contentDescription = "Track Options",
+                            contentDescription = stringResource(R.string.cd_track_options),
                             tint = BoneWhite,
                             modifier = Modifier.size(18.dp)
                         )
                     }
                 }
             }
+        }
         }
     }
 }

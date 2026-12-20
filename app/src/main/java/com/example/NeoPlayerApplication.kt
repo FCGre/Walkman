@@ -85,23 +85,23 @@ class NeoPlayerApplication : Application(), SingletonImageLoader.Factory {
         when {
             level >= ComponentCallbacks2.TRIM_MEMORY_RUNNING_LOW ||
                 level >= ComponentCallbacks2.TRIM_MEMORY_COMPLETE -> {
-                runCatching { SingletonImageLoader.get(this).memoryCache?.clear() }
+                try { SingletonImageLoader.get(this).memoryCache?.clear() } catch (_: Throwable) {}
                 RealWaveformExtractor.trimMemoryCache()
             }
             level >= ComponentCallbacks2.TRIM_MEMORY_UI_HIDDEN -> {
-                runCatching {
-                    val cache = SingletonImageLoader.get(this).memoryCache ?: return@runCatching
-                    if (cache.size > cache.maxSize / 2) {
+                try {
+                    val cache = SingletonImageLoader.get(this).memoryCache
+                    if (cache != null && cache.size > cache.maxSize / 2) {
                         cache.trimToSize(cache.maxSize / 2)
                     }
-                }
+                } catch (_: Throwable) {}
             }
         }
     }
 
     override fun onLowMemory() {
         super.onLowMemory()
-        runCatching { SingletonImageLoader.get(this).memoryCache?.clear() }
+        try { SingletonImageLoader.get(this).memoryCache?.clear() } catch (_: Throwable) {}
         RealWaveformExtractor.trimMemoryCache()
     }
 
@@ -124,7 +124,7 @@ class NeoPlayerApplication : Application(), SingletonImageLoader.Factory {
             } catch (_: Exception) {
                 null
             } finally {
-                runCatching { retriever.release() }
+                try { retriever.release() } catch (_: Throwable) {}
             }
         }
 

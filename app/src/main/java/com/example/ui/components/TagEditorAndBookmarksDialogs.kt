@@ -167,7 +167,7 @@ fun AbLoopAndBookmarksDialog(
                         singleLine = true,
                         placeholder = {
                             Text(
-                                text = "BOOKMARK @ ${formatTimecode(currentPositionMs)}",
+                                text = stringResource(R.string.bm_add_at, formatTimecode(currentPositionMs)),
                                 style = MaterialTheme.typography.labelSmall,
                                 color = MutedSteel
                             )
@@ -194,7 +194,7 @@ fun AbLoopAndBookmarksDialog(
                     ) {
                         Icon(
                             imageVector = WalkmanIcons.BookmarkAdd,
-                            contentDescription = "Save Bookmark",
+                            contentDescription = stringResource(R.string.cd_save_bookmark),
                             tint = VoidBlack
                         )
                     }
@@ -203,7 +203,7 @@ fun AbLoopAndBookmarksDialog(
                 // Saved Bookmarks List
                 if (trackBookmarks.isEmpty()) {
                     Text(
-                        text = "NO BOOKMARKS ON THIS TRACK YET.",
+                        text = stringResource(R.string.bm_empty),
                         style = MaterialTheme.typography.labelSmall,
                         color = MutedSteel
                     )
@@ -252,7 +252,7 @@ fun AbLoopAndBookmarksDialog(
                                 ) {
                                     Icon(
                                         imageVector = WalkmanIcons.DeleteOutline,
-                                        contentDescription = "Delete Bookmark",
+                                        contentDescription = stringResource(R.string.cd_delete_bookmark),
                                         tint = KatanaCrimson,
                                         modifier = Modifier.size(18.dp)
                                     )
@@ -713,7 +713,7 @@ fun TagAndCoverEditorDialog(
                 OutlinedTextField(
                     value = title,
                     onValueChange = { title = it },
-                    label = { Text("TRACK TITLE") },
+                    label = { Text(stringResource(R.string.tag_field_title)) },
                     singleLine = true,
                     colors = fieldColors,
                     modifier = Modifier
@@ -723,7 +723,7 @@ fun TagAndCoverEditorDialog(
                 OutlinedTextField(
                     value = artist,
                     onValueChange = { artist = it },
-                    label = { Text("ARTIST") },
+                    label = { Text(stringResource(R.string.tag_field_artist)) },
                     singleLine = true,
                     colors = fieldColors,
                     modifier = Modifier
@@ -733,7 +733,7 @@ fun TagAndCoverEditorDialog(
                 OutlinedTextField(
                     value = album,
                     onValueChange = { album = it },
-                    label = { Text("ALBUM") },
+                    label = { Text(stringResource(R.string.tag_field_album)) },
                     singleLine = true,
                     colors = fieldColors,
                     modifier = Modifier
@@ -743,7 +743,7 @@ fun TagAndCoverEditorDialog(
                 OutlinedTextField(
                     value = albumArtist,
                     onValueChange = { albumArtist = it },
-                    label = { Text("ALBUM ARTIST") },
+                    label = { Text(stringResource(R.string.tag_field_album_artist)) },
                     singleLine = true,
                     colors = fieldColors,
                     modifier = Modifier
@@ -759,7 +759,7 @@ fun TagAndCoverEditorDialog(
                     OutlinedTextField(
                         value = year,
                         onValueChange = { raw -> year = raw.filter { it.isDigit() }.take(4) },
-                        label = { Text("YEAR") },
+                        label = { Text(stringResource(R.string.tag_field_year)) },
                         singleLine = true,
                         keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
                         colors = fieldColors,
@@ -770,7 +770,7 @@ fun TagAndCoverEditorDialog(
                     OutlinedTextField(
                         value = trackNumber,
                         onValueChange = { raw -> trackNumber = raw.filter { it.isDigit() }.take(3) },
-                        label = { Text("TRACK #") },
+                        label = { Text(stringResource(R.string.tag_field_track_no)) },
                         singleLine = true,
                         keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
                         colors = fieldColors,
@@ -784,7 +784,7 @@ fun TagAndCoverEditorDialog(
                 OutlinedTextField(
                     value = genre,
                     onValueChange = { genre = it },
-                    label = { Text("GENRE") },
+                    label = { Text(stringResource(R.string.tag_field_genre)) },
                     singleLine = true,
                     colors = fieldColors,
                     modifier = Modifier
@@ -828,7 +828,7 @@ fun TagAndCoverEditorDialog(
                 OutlinedTextField(
                     value = composer,
                     onValueChange = { composer = it },
-                    label = { Text("COMPOSER / PRODUCER") },
+                    label = { Text(stringResource(R.string.tag_field_composer)) },
                     singleLine = true,
                     colors = fieldColors,
                     modifier = Modifier
@@ -838,7 +838,7 @@ fun TagAndCoverEditorDialog(
                 OutlinedTextField(
                     value = comment,
                     onValueChange = { comment = it.take(160) },
-                    label = { Text("NOTES / COMMENT") },
+                    label = { Text(stringResource(R.string.tag_field_comment)) },
                     maxLines = 2,
                     colors = fieldColors,
                     modifier = Modifier
@@ -887,7 +887,7 @@ fun TagAndCoverEditorDialog(
                 }
 
                 Text(
-                    text = "APPLIES INSTANTLY TO DECK, VAULT, WIDGET & MEDIA NOTIFICATION",
+                    text = stringResource(R.string.tag_applies_hint),
                     style = MaterialTheme.typography.labelSmall.copy(fontSize = 8.5.sp),
                     color = MutedSteel
                 )
@@ -981,7 +981,7 @@ fun BatchTagEditorDialog(
                     color = CyberYellow
                 )
                 Text(
-                    text = "APPLYING TO $selectedCount SELECTED TRACKS (LEAVE BLANK TO KEEP)",
+                    text = stringResource(R.string.batch_tag_applying, selectedCount),
                     style = MaterialTheme.typography.labelSmall.copy(fontSize = 9.sp),
                     color = NeonCyan
                 )
@@ -1029,7 +1029,7 @@ fun BatchTagEditorDialog(
                 OutlinedTextField(
                     value = artist,
                     onValueChange = { artist = it },
-                    label = { Text("ARTIST (OPTIONAL)") },
+                    label = { Text(stringResource(R.string.batch_tag_artist_opt)) },
                     singleLine = true,
                     colors = fieldColors,
                     modifier = Modifier.fillMaxWidth().testTag("batch_tag_artist")
@@ -1037,7 +1037,7 @@ fun BatchTagEditorDialog(
                 OutlinedTextField(
                     value = album,
                     onValueChange = { album = it },
-                    label = { Text("ALBUM (OPTIONAL)") },
+                    label = { Text(stringResource(R.string.batch_tag_album_opt)) },
                     singleLine = true,
                     colors = fieldColors,
                     modifier = Modifier.fillMaxWidth().testTag("batch_tag_album")
@@ -1049,7 +1049,7 @@ fun BatchTagEditorDialog(
                     OutlinedTextField(
                         value = genre,
                         onValueChange = { genre = it },
-                        label = { Text("GENRE") },
+                        label = { Text(stringResource(R.string.tag_field_genre)) },
                         singleLine = true,
                         colors = fieldColors,
                         modifier = Modifier.weight(1.3f).testTag("batch_tag_genre")
@@ -1057,7 +1057,7 @@ fun BatchTagEditorDialog(
                     OutlinedTextField(
                         value = year,
                         onValueChange = { raw -> year = raw.filter(Char::isDigit).take(4) },
-                        label = { Text("YEAR") },
+                        label = { Text(stringResource(R.string.tag_field_year)) },
                         singleLine = true,
                         keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
                         colors = fieldColors,

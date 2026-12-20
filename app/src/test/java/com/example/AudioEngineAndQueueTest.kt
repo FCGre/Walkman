@@ -33,7 +33,6 @@ import kotlin.math.sin
  * Fast pure-JVM unit tests verifying DSP math integrity, FFT spectral detection,
  * Vault filtering/sorting/grouping, and tag override resolution.
  */
-@OptIn(UnstableApi::class)
 class AudioEngineAndQueueTest {
 
     private fun sampleTrack(

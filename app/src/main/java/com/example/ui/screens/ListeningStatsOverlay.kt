@@ -31,10 +31,12 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.example.R
 import com.example.model.AudioTrack
 import com.example.model.TrackPlayStat
 import com.example.ui.components.CyberBadge
@@ -125,34 +127,41 @@ fun ListeningStatsOverlay(
                     )
                     Column {
                         Text(
-                            text = "TELEMETRY // LISTENING LOG",
+                            text = stringResource(R.string.stats_subtitle),
                             style = MaterialTheme.typography.labelSmall.copy(fontSize = 9.sp),
                             color = NeonCyan
                         )
                         Text(
-                            text = "AUDITORY STATS",
+                            text = stringResource(R.string.stats_title),
                             style = MaterialTheme.typography.headlineMedium,
                             color = BoneWhite
                         )
                     }
                 }
-                IconButton(
-                    onClick = {
-                        haptics.click()
-                        onDismiss()
-                    },
+                Box(
                     modifier = Modifier
-                        .size(44.dp)
-                        .clip(CutCornerShape(6.dp))
-                        .background(PanelSlate)
-                        .border(1.dp, SteelBorder, CutCornerShape(6.dp))
-                        .testTag("close_stats_button")
+                        .size(48.dp)
+                        .clickable {
+                            haptics.click()
+                            onDismiss()
+                        }
+                        .testTag("close_stats_button"),
+                    contentAlignment = Alignment.Center
                 ) {
-                    Icon(
-                        imageVector = WalkmanIcons.Close,
-                        contentDescription = "Close Listening Stats",
-                        tint = BoneWhite
-                    )
+                    Box(
+                        modifier = Modifier
+                            .size(38.dp)
+                            .clip(CutCornerShape(6.dp))
+                            .background(PanelSlate)
+                            .border(1.dp, SteelBorder, CutCornerShape(6.dp)),
+                        contentAlignment = Alignment.Center
+                    ) {
+                        Icon(
+                            imageVector = WalkmanIcons.Close,
+                            contentDescription = stringResource(R.string.cd_close_stats),
+                            tint = BoneWhite
+                        )
+                    }
                 }
             }
 
@@ -197,7 +206,7 @@ fun ListeningStatsOverlay(
                                 verticalArrangement = Arrangement.spacedBy(8.dp)
                             ) {
                                 Text(
-                                    text = "TOP ARTISTS // PLAYTIME",
+                                    text = stringResource(R.string.stats_top_artists),
                                     style = MaterialTheme.typography.labelLarge,
                                     color = NeonCyan
                                 )
@@ -228,7 +237,9 @@ fun ListeningStatsOverlay(
                                                 .fillMaxWidth()
                                                 .height(5.dp),
                                             color = CyberYellow,
-                                            trackColor = SteelBorder
+                                            trackColor = SteelBorder,
+                                            gapSize = 0.dp,
+                                            drawStopIndicator = {}
                                         )
                                     }
                                 }
@@ -239,7 +250,7 @@ fun ListeningStatsOverlay(
 
                 item {
                     Text(
-                        text = "MOST PLAYED TRACKS",
+                        text = stringResource(R.string.stats_most_played),
                         style = MaterialTheme.typography.labelLarge,
                         color = CyberYellow,
                         modifier = Modifier.padding(top = 4.dp)
@@ -250,7 +261,7 @@ fun ListeningStatsOverlay(
                     item {
                         CyberPanel(modifier = Modifier.fillMaxWidth(), borderColor = SteelBorder) {
                             Text(
-                                text = "PLAY TRACKS FOR AT LEAST 6 SECONDS TO POPULATE YOUR CYBER TELEMETRY LOG.",
+                                text = stringResource(R.string.stats_empty_hint),
                                 style = MaterialTheme.typography.bodyMedium,
                                 color = MutedSteel,
                                 modifier = Modifier.padding(14.dp)
@@ -298,7 +309,7 @@ fun ListeningStatsOverlay(
                             CyberBadge(label = "${stat.playCount}X", accentColor = NeonCyan)
                             Icon(
                                 imageVector = WalkmanIcons.PlayArrow,
-                                contentDescription = "Play Track",
+                                contentDescription = stringResource(R.string.cd_play_track),
                                 tint = CyberYellow,
                                 modifier = Modifier.size(20.dp)
                             )

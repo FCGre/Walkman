@@ -52,10 +52,12 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.example.R
 import com.example.audio.AudioEngineBus
 import com.example.model.AudioTrack
 import com.example.ui.components.CyberAnimatedPlayPauseButton
@@ -235,16 +237,23 @@ fun DeskStandByOverlay(
                         verticalAlignment = Alignment.CenterVertically
                     ) {
                         CyberBadge(label = "STANDBY TAPE DECK", accentColor = accent, filled = false)
-                        IconButton(
-                            onClick = onDismiss,
+                        Box(
                             modifier = Modifier
-                                .size(42.dp)
-                                .clip(CutCornerShape(6.dp))
-                                .background(PanelSlate)
-                                .border(1.dp, SteelBorder, CutCornerShape(6.dp))
-                                .testTag("close_desk_standby_button")
+                                .size(48.dp)
+                                .clickable(onClick = onDismiss)
+                                .testTag("close_desk_standby_button"),
+                            contentAlignment = Alignment.Center
                         ) {
-                            Icon(WalkmanIcons.Close, contentDescription = "Exit Desk Mode", tint = BoneWhite)
+                            Box(
+                                modifier = Modifier
+                                    .size(38.dp)
+                                    .clip(CutCornerShape(6.dp))
+                                    .background(PanelSlate)
+                                    .border(1.dp, SteelBorder, CutCornerShape(6.dp)),
+                                contentAlignment = Alignment.Center
+                            ) {
+                                Icon(WalkmanIcons.Close, contentDescription = stringResource(R.string.cd_exit_desk), tint = BoneWhite)
+                            }
                         }
                     }
 
@@ -299,17 +308,24 @@ fun DeskStandByOverlay(
             }
 
             if (isLandscape) {
-                IconButton(
-                    onClick = onDismiss,
+                Box(
                     modifier = Modifier
                         .align(Alignment.TopEnd)
-                        .size(40.dp)
-                        .clip(CutCornerShape(6.dp))
-                        .background(PanelSlate.copy(alpha = 0.85f))
-                        .border(1.dp, SteelBorder, CutCornerShape(6.dp))
-                        .testTag("close_desk_standby_button")
+                        .size(48.dp)
+                        .clickable(onClick = onDismiss)
+                        .testTag("close_desk_standby_button"),
+                    contentAlignment = Alignment.Center
                 ) {
-                    Icon(WalkmanIcons.Close, contentDescription = "Exit Desk Mode", tint = BoneWhite)
+                    Box(
+                        modifier = Modifier
+                            .size(38.dp)
+                            .clip(CutCornerShape(6.dp))
+                            .background(PanelSlate.copy(alpha = 0.85f))
+                            .border(1.dp, SteelBorder, CutCornerShape(6.dp)),
+                        contentAlignment = Alignment.Center
+                    ) {
+                        Icon(WalkmanIcons.Close, contentDescription = stringResource(R.string.cd_exit_desk), tint = BoneWhite)
+                    }
                 }
             }
         }

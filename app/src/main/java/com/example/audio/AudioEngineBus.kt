@@ -160,6 +160,13 @@ object AudioEngineBus {
         _persianFontStyle.value = style
     }
 
+    private val _ambientCoverColor = MutableStateFlow<androidx.compose.ui.graphics.Color?>(null)
+    val ambientCoverColor: StateFlow<androidx.compose.ui.graphics.Color?> = _ambientCoverColor.asStateFlow()
+
+    fun publishAmbientCoverColor(color: androidx.compose.ui.graphics.Color?) {
+        _ambientCoverColor.value = color
+    }
+
     /**
      * Authoritative Walkman fixed-shuffle flag read by CyberPlaybackService notification controls
      * while Media3's native shuffleModeEnabled stays false (preventing random reshuffles).

@@ -1206,7 +1206,7 @@ fun EqResponseCurveCanvas(
                             val gain = ((0.5f - normY) * 28f).coerceIn(-12f, 12f)
                             val snapped = (gain * 2f).toInt() / 2f
                             haptics.tick()
-                            onBandDrag?.invoke(bandIdx, snapped)
+                            onBandDrag(bandIdx, snapped)
                         }
                     }
                     .pointerInput(canInteract) {
@@ -1231,7 +1231,7 @@ fun EqResponseCurveCanvas(
                                 }
                                 val gain = ((0.5f - normY) * 28f).coerceIn(-12f, 12f)
                                 val snapped = (gain * 2f).toInt() / 2f
-                                onBandDrag?.invoke(bandIdx, snapped)
+                                onBandDrag(bandIdx, snapped)
                             }
                         )
                     }

@@ -36,12 +36,15 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.example.R
 import com.example.model.AudioTrack
+import com.example.ui.components.AnimatedMiniEqBars
 import com.example.ui.components.CyberBadge
 import com.example.ui.components.CyberMarqueeText
 import com.example.ui.components.CyberPixelHeartButton
@@ -164,7 +167,7 @@ fun CarHudOverlay(
                 ) {
                     Icon(
                         imageVector = WalkmanIcons.Close,
-                        contentDescription = "Exit Car HUD",
+                        contentDescription = stringResource(R.string.cd_exit_car_hud),
                         tint = BoneWhite
                     )
                 }
@@ -251,8 +254,23 @@ fun CarHudOverlay(
                             .height(8.dp)
                             .clip(CutCornerShape(3.dp)),
                         color = CyberYellow,
-                        trackColor = SteelBorder
+                        trackColor = SteelBorder,
+                        gapSize = 0.dp,
+                        drawStopIndicator = {}
                     )
+
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .height(22.dp),
+                        horizontalArrangement = Arrangement.Center,
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        AnimatedMiniEqBars(
+                            isPlaying = isPlaying,
+                            accentColor = if (isPlaying) CyberYellow else MutedSteel
+                        )
+                    }
 
                     Row(
                         modifier = Modifier.fillMaxWidth(),
@@ -302,7 +320,7 @@ fun CarHudOverlay(
                     ) {
                         Icon(
                             imageVector = WalkmanIcons.SkipPrevious,
-                            contentDescription = "Previous Track",
+                            contentDescription = stringResource(R.string.cd_previous),
                             tint = BoneWhite,
                             modifier = Modifier.size(40.dp)
                         )
@@ -346,7 +364,7 @@ fun CarHudOverlay(
                     ) {
                         Icon(
                             imageVector = WalkmanIcons.SkipNext,
-                            contentDescription = "Next Track",
+                            contentDescription = stringResource(R.string.cd_next),
                             tint = BoneWhite,
                             modifier = Modifier.size(40.dp)
                         )
@@ -372,7 +390,7 @@ fun CarHudOverlay(
                         contentAlignment = Alignment.Center
                     ) {
                         Text(
-                            text = "VOL -5%",
+                            text = stringResource(R.string.car_hud_vol_down),
                             style = MaterialTheme.typography.titleMedium,
                             color = BoneWhite
                         )
@@ -410,7 +428,7 @@ fun CarHudOverlay(
                         contentAlignment = Alignment.Center
                     ) {
                         Text(
-                            text = "VOL +5%",
+                            text = stringResource(R.string.car_hud_vol_up),
                             style = MaterialTheme.typography.titleMedium,
                             color = BoneWhite
                         )

@@ -165,7 +165,7 @@ fun PlaybackSpeedDialog(
                     ) {
                         Icon(
                             imageVector = WalkmanIcons.Remove,
-                            contentDescription = "Decrease playback speed by 0.05x",
+                            contentDescription = stringResource(R.string.cd_decrease_speed),
                             tint = BoneWhite
                         )
                     }
@@ -198,7 +198,7 @@ fun PlaybackSpeedDialog(
                     ) {
                         Icon(
                             imageVector = WalkmanIcons.Add,
-                            contentDescription = "Increase playback speed by 0.05x",
+                            contentDescription = stringResource(R.string.cd_increase_speed),
                             tint = BoneWhite
                         )
                     }
@@ -249,7 +249,7 @@ fun PlaybackSpeedDialog(
                         },
                         singleLine = true,
                         isError = inputError,
-                        label = { Text("EXACT VALUE (0.25 - 2.50)") },
+                        label = { Text(stringResource(R.string.speed_exact_label)) },
                         keyboardOptions = KeyboardOptions(
                             keyboardType = KeyboardType.Decimal,
                             imeAction = ImeAction.Done
@@ -279,7 +279,7 @@ fun PlaybackSpeedDialog(
                         testTag = "speed_exact_apply_button"
                     ) {
                         Text(
-                            text = "SET",
+                            text = stringResource(R.string.speed_btn_set),
                             style = MaterialTheme.typography.labelLarge,
                             color = VoidBlack,
                             modifier = Modifier.padding(horizontal = 14.dp)
@@ -289,7 +289,7 @@ fun PlaybackSpeedDialog(
 
                 if (inputError) {
                     Text(
-                        text = "ENTER A VALUE BETWEEN 0.25 AND 2.50",
+                        text = stringResource(R.string.speed_error_range),
                         style = MaterialTheme.typography.labelSmall,
                         color = KatanaCrimson
                     )
@@ -298,7 +298,7 @@ fun PlaybackSpeedDialog(
                 // Quick Preset Chips (2 crisp 4-column rows)
                 Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
                     Text(
-                        text = "QUICK PRESETS",
+                        text = stringResource(R.string.speed_quick_presets),
                         style = MaterialTheme.typography.labelSmall,
                         color = MutedSteel
                     )
@@ -328,7 +328,7 @@ fun PlaybackSpeedDialog(
                         verticalAlignment = Alignment.CenterVertically
                     ) {
                         Text(
-                            text = "PITCH SHIFT",
+                            text = stringResource(R.string.speed_pitch_shift),
                             style = MaterialTheme.typography.labelSmall,
                             color = MutedSteel
                         )
@@ -373,7 +373,7 @@ fun PlaybackSpeedDialog(
                 },
                 modifier = Modifier.testTag("speed_dialog_reset_button")
             ) {
-                Text("RESET 1.00X", color = NeonCyan, style = MaterialTheme.typography.labelLarge)
+                Text(stringResource(R.string.speed_reset_btn), color = NeonCyan, style = MaterialTheme.typography.labelLarge)
             }
         }
     )

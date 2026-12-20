@@ -103,7 +103,7 @@ class OutputDeviceProfiler(context: Context) {
         } catch (_: Exception) {
         }
         if (batteryReceiverRegistered) {
-            runCatching { appContext.unregisterReceiver(batteryReceiver) }
+            try { appContext.unregisterReceiver(batteryReceiver) } catch (_: Throwable) {}
             batteryReceiverRegistered = false
         }
     }
@@ -114,7 +114,7 @@ class OutputDeviceProfiler(context: Context) {
 
     private fun registerBatteryReceiver() {
         if (batteryReceiverRegistered) return
-        runCatching {
+        try {
             val filter = IntentFilter(ACTION_BATTERY_LEVEL_CHANGED)
             if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
                 appContext.registerReceiver(batteryReceiver, filter, Context.RECEIVER_EXPORTED)
@@ -122,7 +122,7 @@ class OutputDeviceProfiler(context: Context) {
                 appContext.registerReceiver(batteryReceiver, filter)
             }
             batteryReceiverRegistered = true
-        }
+        } catch (_: Throwable) {}
     }
 
     private fun refreshRoute() {
