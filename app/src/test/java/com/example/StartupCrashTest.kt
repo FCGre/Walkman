@@ -397,7 +397,7 @@ class StartupCrashTest {
             IllegalStateException("v170-probe")
         )
         org.junit.Assert.assertTrue(report.contains("Walkman Crash Tombstone"))
-        org.junit.Assert.assertTrue(report.contains("Version: 1.7.0"))
+        org.junit.Assert.assertTrue(report.contains("Version: 1.8.0"))
         org.junit.Assert.assertTrue(report.contains("v170-probe"))
     }
 }

@@ -822,7 +822,10 @@ internal fun SettingsOutputAndLoudnessCard(
                                     audioSessionId = AudioEngineBus.activeAudioSessionId
                                 )
                                 if (intent != null) {
-                                    runCatching { context.startActivity(intent) }
+                                    try {
+                                        context.startActivity(intent)
+                                    } catch (_: Throwable) {
+                                    }
                                 }
                             }
                             .testTag("settings_open_dolby_panel_button"),

@@ -4,6 +4,7 @@ import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.gestures.detectDragGesturesAfterLongPress
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
@@ -17,6 +18,7 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.itemsIndexed
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.material3.minimumInteractiveComponentSize
 import com.example.ui.icons.WalkmanIcons
 import androidx.compose.material3.Icon
@@ -24,19 +26,29 @@ import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableFloatStateOf
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.hapticfeedback.HapticFeedbackType
+import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.compose.ui.zIndex
 import androidx.media3.common.Player
-import androidx.compose.runtime.remember
-import androidx.compose.ui.platform.LocalContext
 import coil3.compose.AsyncImage
 import coil3.request.ImageRequest
 import com.example.R
@@ -155,28 +167,87 @@ fun QueueScreen(
                 }
             }
 
+            val listState = rememberLazyListState()
+            val haptics = LocalHapticFeedback.current
+            val rowStepPx = with(LocalDensity.current) { 74.dp.toPx() }
+            var draggingIndex by remember { mutableIntStateOf(-1) }
+            var dragOffsetY by remember { mutableFloatStateOf(0f) }
+
             LazyColumn(
+                state = listState,
                 modifier = Modifier.weight(1f),
                 contentPadding = PaddingValues(bottom = 12.dp),
                 verticalArrangement = Arrangement.spacedBy(7.dp)
             ) {
-                itemsIndexed(queue, key = { idx, t -> "${t.id}_$idx" }) { index, track ->
+                itemsIndexed(
+                    items = queue,
+                    key = { idx, t -> "${t.id}_$idx" },
+                    contentType = { _, _ -> "queue_item" }
+                ) { index, track ->
                     val isCurrent = track.id == currentTrackId
                     val isUpNext = activeIdx >= 0 && index == activeIdx + 1
+                    val isDragging = draggingIndex == index
 
                     CyberPanel(
                         modifier = Modifier
-                            .animateItem()
+                            .then(if (isDragging) Modifier else Modifier.animateItem())
                             .fillMaxWidth()
+                            .zIndex(if (isDragging) 10f else 0f)
+                            .graphicsLayer {
+                                if (isDragging) {
+                                    translationY = dragOffsetY
+                                    scaleX = 1.025f
+                                    scaleY = 1.025f
+                                    shadowElevation = 18f
+                                }
+                            }
+                            .pointerInput(queue.size) {
+                                detectDragGesturesAfterLongPress(
+                                    onDragStart = {
+                                        draggingIndex = index
+                                        dragOffsetY = 0f
+                                        haptics.performHapticFeedback(HapticFeedbackType.LongPress)
+                                    },
+                                    onDragEnd = {
+                                        draggingIndex = -1
+                                        dragOffsetY = 0f
+                                    },
+                                    onDragCancel = {
+                                        draggingIndex = -1
+                                        dragOffsetY = 0f
+                                    },
+                                    onDrag = { change, dragAmount ->
+                                        change.consume()
+                                        if (draggingIndex < 0) return@detectDragGesturesAfterLongPress
+                                        dragOffsetY += dragAmount.y
+                                        if (dragOffsetY > rowStepPx && draggingIndex < queue.lastIndex) {
+                                            val from = draggingIndex
+                                            val to = from + 1
+                                            onMoveQueueItem(from, to)
+                                            draggingIndex = to
+                                            dragOffsetY -= rowStepPx
+                                            haptics.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                                        } else if (dragOffsetY < -rowStepPx && draggingIndex > 0) {
+                                            val from = draggingIndex
+                                            val to = from - 1
+                                            onMoveQueueItem(from, to)
+                                            draggingIndex = to
+                                            dragOffsetY += rowStepPx
+                                            haptics.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                                        }
+                                    }
+                                )
+                            }
                             .clickable { onJumpToTrack(track) }
                             .testTag("queue_item_$index"),
                         borderColor = when {
+                            isDragging -> NeonCyan
                             isCurrent -> CyberYellow
                             isUpNext -> NeonCyan.copy(alpha = 0.7f)
                             else -> SteelBorder
                         },
-                        glowAccent = if (isCurrent) CyberYellow else null,
-                        pulseBorder = isCurrent && isPlaying,
+                        glowAccent = if (isDragging) NeonCyan else if (isCurrent) CyberYellow else null,
+                        pulseBorder = isCurrent && isPlaying && !isDragging,
                         cutSize = 8.dp
                     ) {
                         Row(

@@ -7,14 +7,14 @@ on:
   workflow_dispatch:
     inputs:
       release_tag:
-        description: 'Semantic version tag (e.g. v1.7.0)'
+        description: 'Semantic version tag (e.g. v1.8.0)'
         required: true
-        default: 'v1.7.0'
+        default: 'v1.8.0'
         type: string
       release_name:
         description: 'Release title'
         required: false
-        default: 'Walkman v1.7.0'
+        default: 'Walkman v1.8.0'
         type: string
 
 permissions:
@@ -156,7 +156,7 @@ jobs:
         run: |
           APP_VERSION=$(grep -m1 'versionName' app/build.gradle.kts | sed -E 's/.*"([^"]+)".*/\1/')
           if [ -z "$APP_VERSION" ]; then
-            APP_VERSION="1.7.0"
+            APP_VERSION="1.8.0"
           fi
           if [ "${{ github.event_name }}" = "workflow_dispatch" ]; then
             TAG_NAME="${INPUT_TAG:-v$APP_VERSION}"

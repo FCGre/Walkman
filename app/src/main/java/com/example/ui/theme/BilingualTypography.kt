@@ -23,6 +23,7 @@ enum class BilingualTextRole {
     DISPLAY,
     TITLE,
     BODY,
+    BODY_SMALL,
     LABEL,
     MONO
 }
@@ -71,12 +72,26 @@ object BilingualTypography {
         return hasLatinOrDigit
     }
 
+    /**
+     * Exact 1:1 match with [KuroDeckTypography] so English text rendered in Persian mode
+     * uses the identical English font family and visual identity as English mode.
+     */
     fun englishFontForRole(role: BilingualTextRole): FontFamily = when (role) {
         BilingualTextRole.DISPLAY -> OxaniumFontFamily
         BilingualTextRole.TITLE -> MichromaFontFamily
-        BilingualTextRole.BODY -> RajdhaniFontFamily
+        BilingualTextRole.BODY -> TerminalPixelFontFamily
+        BilingualTextRole.BODY_SMALL -> RajdhaniFontFamily
         BilingualTextRole.LABEL -> MinecraftPixelFontFamily
         BilingualTextRole.MONO -> ShareTechMonoFontFamily
+    }
+
+    fun englishLetterSpacingForRole(role: BilingualTextRole): TextUnit = when (role) {
+        BilingualTextRole.DISPLAY -> 0.8.sp
+        BilingualTextRole.TITLE -> 0.25.sp
+        BilingualTextRole.BODY -> 0.3.sp
+        BilingualTextRole.BODY_SMALL -> 0.3.sp
+        BilingualTextRole.LABEL -> 0.2.sp
+        BilingualTextRole.MONO -> 0.5.sp
     }
 
     fun persianFontForRole(role: BilingualTextRole, style: PersianFontStyle): FontFamily = when (role) {
@@ -95,7 +110,7 @@ object BilingualTypography {
             PersianFontStyle.PIXEL -> UnixelFontFamily
             PersianFontStyle.MODERN -> VazirmatnFontFamily
         }
-        BilingualTextRole.BODY -> when (style) {
+        BilingualTextRole.BODY, BilingualTextRole.BODY_SMALL -> when (style) {
             PersianFontStyle.AUTO -> VazirmatnFontFamily
             PersianFontStyle.PIXEL -> UnixelFontFamily
             PersianFontStyle.MODERN -> VazirmatnFontFamily
@@ -105,19 +120,13 @@ object BilingualTypography {
 
     /**
      * Splits mixed Persian + English text into script runs so English words, codec labels,
-     * and ASCII digits use Walkman's English font while Persian words stay unbroken with 0.sp spacing.
+     * and ASCII digits use Walkman's exact English typography while Persian words stay unbroken with 0.sp spacing.
      */
     fun buildBilingualText(
         text: String,
         role: BilingualTextRole,
         persianStyle: PersianFontStyle,
-        englishLetterSpacing: TextUnit = when (role) {
-            BilingualTextRole.DISPLAY -> 0.6.sp
-            BilingualTextRole.TITLE -> 0.2.sp
-            BilingualTextRole.MONO -> 0.4.sp
-            BilingualTextRole.LABEL -> 0.15.sp
-            BilingualTextRole.BODY -> 0.sp
-        },
+        englishLetterSpacing: TextUnit = englishLetterSpacingForRole(role),
         englishWeight: FontWeight? = null
     ): AnnotatedString {
         if (text.isEmpty() || !containsPersianOrArabic(text)) {
@@ -192,7 +201,7 @@ object BilingualTypography {
     }
 
     /**
-     * Returns an adjusted [TextStyle] using Walkman's English font when [text] is pure Latin/ASCII.
+     * Returns an adjusted [TextStyle] matching [KuroDeckTypography] when [text] is pure Latin/ASCII.
      */
     fun styleForText(
         baseStyle: TextStyle,
@@ -201,24 +210,9 @@ object BilingualTypography {
         isPersianLocale: Boolean
     ): TextStyle {
         if (!isPersianLocale || !isPureLatinOrNumeric(text)) return baseStyle
-        val englishFamily = englishFontForRole(role)
-        val spacing = when (role) {
-            BilingualTextRole.DISPLAY -> 0.7.sp
-            BilingualTextRole.TITLE -> 0.2.sp
-            BilingualTextRole.LABEL -> 0.2.sp
-            BilingualTextRole.MONO -> 0.45.sp
-            BilingualTextRole.BODY -> 0.15.sp
-        }
         return baseStyle.copy(
-            fontFamily = englishFamily,
-            letterSpacing = spacing,
-            fontSize = if (role == BilingualTextRole.TITLE && baseStyle.fontSize > 13.5.sp) {
-                (baseStyle.fontSize.value * 0.92f).sp
-            } else if (role == BilingualTextRole.LABEL && baseStyle.fontSize > 10.sp) {
-                (baseStyle.fontSize.value * 0.88f).sp
-            } else {
-                baseStyle.fontSize
-            }
+            fontFamily = englishFontForRole(role),
+            letterSpacing = englishLetterSpacingForRole(role)
         )
     }
 }

@@ -208,4 +208,6 @@
     <string name="batch_sync_stat_skipped">SKIPPED: %1$d</string>
     <string name="batch_sync_stat_failed">FAILED: %1$d</string>
     <string name="action_cancel">CANCEL</string>
+    <string name="vault_onboarding_perm_title">CONNECT YOUR AUDIO VAULT</string>
+    <string name="vault_onboarding_perm_body">Grant audio access to scan FLAC, WAV, MP3, and OPUS tracks, or pick a folder manually.</string>
 </resources>

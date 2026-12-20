@@ -198,4 +198,45 @@ class WalkmanUpgradesTest {
             db.close()
         }
     }
+
+    @Test
+    fun `bilingual typography body roles match KuroDeckTypography english fonts exactly`() {
+        val base = TextStyle(fontSize = 18.sp)
+        val body = BilingualTypography.styleForText(base, "SYSTEM READY", BilingualTextRole.BODY, isPersianLocale = true)
+        val bodySmall = BilingualTypography.styleForText(base, "FLAC 24-BIT", BilingualTextRole.BODY_SMALL, isPersianLocale = true)
+        val title = BilingualTypography.styleForText(TextStyle(fontSize = 15.sp), "NIGHT DRIVE", BilingualTextRole.TITLE, isPersianLocale = true)
+
+        assertEquals(com.example.ui.theme.TerminalPixelFontFamily, body.fontFamily)
+        assertEquals(com.example.ui.theme.RajdhaniFontFamily, bodySmall.fontFamily)
+        assertEquals(18.sp, body.fontSize)
+        assertEquals(15.sp, title.fontSize)
+        assertEquals(0.25.sp, title.letterSpacing)
+    }
+
+    @Test
+    fun `replay gain scanner computes clamped gain adjustment from energy`() {
+        val loud = com.example.audio.ReplayGainScanner.computeGainFromEnergy(
+            meanSquareEnergy = 0.25,
+            peakLinear = 0.95
+        )
+        assertTrue("Loud track should receive negative ReplayGain", loud.replayGainDb < 0f)
+        assertTrue(loud.replayGainDb in -18f..12f)
+        assertTrue(loud.truePeakDbfs <= 0f)
+
+        val quiet = com.example.audio.ReplayGainScanner.computeGainFromEnergy(
+            meanSquareEnergy = 0.0001,
+            peakLinear = 0.08
+        )
+        assertTrue("Quiet track should receive positive ReplayGain", quiet.replayGainDb > 0f)
+        assertTrue(quiet.replayGainDb in -18f..12f)
+    }
+
+    @Test
+    fun `app container initializes shared repositories cleanly`() {
+        val app = ApplicationProvider.getApplicationContext<android.app.Application>()
+        val container = com.example.di.WalkmanAppContainer(app)
+        org.junit.Assert.assertNotNull(container.libraryRepository)
+        org.junit.Assert.assertNotNull(container.preferences)
+        org.junit.Assert.assertNotNull(container.batchMetadataSyncCoordinator)
+    }
 }

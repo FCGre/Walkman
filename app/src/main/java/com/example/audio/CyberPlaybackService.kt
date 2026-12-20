@@ -859,6 +859,18 @@ class CyberPlaybackService : MediaSessionService() {
             AudioEngineBus.activeAudioSessionId = sessionId
             manager.syncAudioEffectSession(sessionId, allowSpatial)
         }
+        val cfg = AudioEngineBus.currentConfigSnapshot
+        val wantBitPerfect = AudioEngineBus.usbDacDirectRateEnabled && cfg.pureDirectBypass && !allowSpatial
+        val platformAttrs = android.media.AudioAttributes.Builder()
+            .setUsage(android.media.AudioAttributes.USAGE_MEDIA)
+            .setContentType(android.media.AudioAttributes.CONTENT_TYPE_MUSIC)
+            .build()
+        UsbBitPerfectHelper.syncBitPerfectMixer(
+            context = this,
+            enableBitPerfect = wantBitPerfect,
+            targetSampleRateHz = AudioEngineBus.supportedUsbDacRates.firstOrNull() ?: resolveNativeAudioTrackSampleRate(),
+            audioAttributes = platformAttrs
+        )
     }
 
     /**

@@ -17,8 +17,12 @@ android {
     minSdk = 24
     targetSdk = 37
     // Semantic Versioning: MAJOR.MINOR.PATCH -> versionCode = MAJOR * 10000 + MINOR * 100 + PATCH
-    versionCode = 10700
-    versionName = "1.7.0"
+    versionCode = 10800
+    versionName = "1.8.0"
+
+    androidResources {
+      localeFilters += listOf("en", "fa")
+    }
 
     testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
   }
@@ -80,6 +84,10 @@ android {
       }
     }
   }
+}
+
+composeCompiler {
+  stabilityConfigurationFiles.add(project.layout.projectDirectory.file("compose_compiler_config.conf"))
 }
 
 // Configure the Secrets Gradle Plugin to use .env and .env.example files

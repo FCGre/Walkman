@@ -24,6 +24,7 @@ import androidx.activity.viewModels
 import androidx.appcompat.app.AppCompatActivity
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.LinearEasing
 import androidx.compose.animation.core.RepeatMode
 import androidx.compose.animation.core.animateDpAsState
@@ -659,21 +660,48 @@ private fun NeoPlayerApp(
                 animationSpec = tween(200),
                 label = "backdrop_blur_radius"
             )
+        val isAmoled = uiState.themeMode == com.example.model.NeoThemeMode.AMOLED_VOID
+        val isCyberpunk = uiState.themeMode == com.example.model.NeoThemeMode.CYBERPUNK
+        val targetTopGlow = when {
+            uiState.themeMode.isLightTheme -> ChassisDark
+            uiState.oledPureBlack -> VoidBlack
+            dspConfig.chronosActive -> KatanaCrimson.copy(alpha = if (isAmoled) 0.14f else 0.24f)
+            isAmoled -> CyberYellow.copy(alpha = 0.08f)
+            isCyberpunk -> CyberYellow.copy(alpha = 0.16f)
+            else -> CyberYellow.copy(alpha = 0.18f)
+        }
+        val targetMidGlow = when {
+            uiState.themeMode.isLightTheme -> VoidBlack
+            uiState.oledPureBlack -> VoidBlack
+            dspConfig.chronosActive -> CyberYellow.copy(alpha = 0.06f)
+            isAmoled -> VoidBlack
+            isCyberpunk -> NeonCyan.copy(alpha = 0.13f)
+            else -> NeonCyan.copy(alpha = 0.07f)
+        }
+        val animatedTopGlow by animateColorAsState(
+            targetValue = targetTopGlow,
+            animationSpec = tween(durationMillis = 480),
+            label = "ambient_top_glow"
+        )
+        val animatedMidGlow by animateColorAsState(
+            targetValue = targetMidGlow,
+            animationSpec = tween(durationMillis = 520),
+            label = "ambient_mid_glow"
+        )
         val rootBackdropBrush = remember(
-            dspConfig.chronosActive,
             uiState.themeMode,
             uiState.oledPureBlack,
-            KatanaCrimson,
+            animatedTopGlow,
+            animatedMidGlow,
             CyberYellow,
-            NeonCyan,
             ChassisDark,
             VoidBlack
         ) {
             if (uiState.themeMode.isLightTheme) {
                 Brush.verticalGradient(
                     colors = listOf(
-                        ChassisDark,
-                        VoidBlack,
+                        animatedTopGlow,
+                        animatedMidGlow,
                         CyberYellow.copy(alpha = 0.06f),
                         VoidBlack
                     )
@@ -681,24 +709,10 @@ private fun NeoPlayerApp(
             } else if (uiState.oledPureBlack) {
                 Brush.verticalGradient(colors = listOf(VoidBlack, VoidBlack))
             } else {
-                val isAmoled = uiState.themeMode == com.example.model.NeoThemeMode.AMOLED_VOID
-                val isCyberpunk = uiState.themeMode == com.example.model.NeoThemeMode.CYBERPUNK
-                val topGlow = when {
-                    dspConfig.chronosActive -> KatanaCrimson.copy(alpha = if (isAmoled) 0.14f else 0.24f)
-                    isAmoled -> CyberYellow.copy(alpha = 0.08f)
-                    isCyberpunk -> CyberYellow.copy(alpha = 0.16f)
-                    else -> CyberYellow.copy(alpha = 0.18f)
-                }
-                val midGlow = when {
-                    dspConfig.chronosActive -> CyberYellow.copy(alpha = 0.06f)
-                    isAmoled -> VoidBlack
-                    isCyberpunk -> NeonCyan.copy(alpha = 0.13f)
-                    else -> NeonCyan.copy(alpha = 0.07f)
-                }
                 Brush.verticalGradient(
                     colors = listOf(
-                        topGlow,
-                        midGlow,
+                        animatedTopGlow,
+                        animatedMidGlow,
                         if (isAmoled) VoidBlack else ChassisDark.copy(alpha = 0.48f),
                         VoidBlack
                     )

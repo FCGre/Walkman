@@ -4,6 +4,39 @@ All notable changes to **Walkman** are documented in this file.
 
 The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and this project strictly adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html) (`vMAJOR.MINOR.PATCH`, with deterministic Android `versionCode = MAJOR * 10000 + MINOR * 100 + PATCH`).
 
+## [1.8.0] - 2026-12-20
+
+### Added
+- **Real Predictive Back Animations in Compose (`WalkmanPredictiveBackContainer`):**
+  - Added hardware-accelerated `PredictiveBackHandler` transitions with GPU-layer scaling, edge-aware horizontal drift, subtle corner rounding, and spring cancellation recovery across all 6 full-screen overlays (**Settings**, **Lyrics**, **Stats**, **CRT Scope**, **Car HUD**, and **Desk StandBy**) and sub-tab navigation back to **Deck**.
+- **Shareable "Now Playing" Poster Card (`NowPlayingCardRenderer`):**
+  - Added a one-tap **POSTER** action inside the **Deck** utility strip generating a `1080×1350` themed PNG with album artwork, RTL-safe metadata, codec/sample-rate telemetry pills, live momentary LUFS, and the combined `20 Hz–20 kHz` EQ + AutoEQ response curve shared securely via `FileProvider`.
+- **Batch Online Cover Art & Tag Sync (`BatchMetadataSyncDialog` & `BatchMetadataSyncCoordinator`):**
+  - Added a backdrop-blurred batch sync dialog in **Audio Vault** with source filtering (`ALL` / `TIDAL` / `SPOTIFY` / `ITUNES`), missing-only toggle, live progress counters, and cancellation.
+- **Audio Quality & USB DAC Upgrades (`CyberDspAudioProcessor`, `UsbBitPerfectHelper`, `ReplayGainScanner`):**
+  - Added a 1st-order `~15 Hz` **DC-offset high-pass blocker** ahead of saturation/limiting to preserve headroom on asymmetric low-end content.
+  - Upgraded **Tape Warmth / Tube Saturation** to **2× oversampling** to reduce high-frequency aliasing harmonics.
+  - Added **Android 14+ (API 34) USB DAC Bit-Perfect mixer negotiation** (`AudioMixerAttributes.MIXER_BEHAVIOR_BIT_PERFECT`) when Pure Direct and USB Direct Rate are enabled.
+  - Added lightweight on-device **EBU R128 ReplayGain scanner** (`ReplayGainScanner`) with pure loudness math and windowed `MediaExtractor`/`MediaCodec` sampling.
+- **UI Polish & Large-Library Navigation (`VaultFastScroller`, `WalkmanEmptyOnboardingCard`, `QueueScreen`):**
+  - Added draggable **Fast Scroller** rail with haptic ticks and floating section-letter bubble for large libraries (20+ tracks).
+  - Added first-run / empty-library **Onboarding Card** in **Audio Vault** with quick actions for permission, folder scanning, and importing files.
+  - Added long-press **Drag-to-Reorder** in **Queue** with lift scale/shadow, `zIndex`, and haptic ticks.
+  - Added smooth **Ambient Palette Crossfade** animations (`animateColorAsState`) on the root backdrop gradient.
+- **Architecture, Stability & Tests (`WalkmanAppContainer`, `LibraryRefreshCoordinator`, `WalkmanUpgradesTest`):**
+  - Added lightweight manual DI root `WalkmanAppContainer` (zero reflection / Hilt overhead).
+  - Added `SavedStateHandle` in `KuroDeckViewModel` and `rememberSaveable` across **Vault** search/filter/sort/browse state.
+  - Added `compose_compiler_config.conf` stability configuration and `contentType` keys on `LazyColumn` lists.
+  - Added `androidResources { localeFilters += listOf("en", "fa") }` to strip unused third-party locales from release APKs.
+
+### Changed
+- **Unified English Typography Inside Persian Mode (`BilingualTypography`):**
+  - Aligned `BilingualTypography` 1:1 with `KuroDeckTypography`: `BODY` now uses `TerminalPixelFontFamily` (`VT323`), `BODY_SMALL` uses `RajdhaniFontFamily`, and English letter-spacing and optical sizing match English mode exactly with no artificial shrinking.
+- **Upgraded Library Rescan & Live New-Track Detection (`MediaStoreAudioLoader` & `LibraryRefreshCoordinator`):**
+  - Triggered `MediaScannerConnection.scanFile(...)` on manual rescans, filtered `IS_PENDING = 0` on Android 10+, registered a debounced `ContentObserver` (`1800 ms`), and extracted deterministic delta diffing + EN/FA banners.
+- **Material 3 1.5 Sliders & Warning Cleanup:**
+  - Centralized sliders behind `WalkmanSlider` (`SliderState` with `trackRange`), replaced unused `runCatching` blocks in `MainActivity`, `SettingsCards`, and `WalkmanCrashReporter`, updated `README.md` to `OkHttp 5.5.1`, and bumped CI/Release defaults to `v1.8.0` (`versionCode = 10800`).
+
 ## [1.7.0] - 2026-12-18
 
 ### Added

@@ -46,8 +46,12 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
+import com.example.ui.components.VaultFastScroller
+import com.example.ui.components.WalkmanEmptyOnboardingCard
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -763,18 +767,34 @@ fun VaultScreen(
                     color = SteelBorder.copy(alpha = 0.45f)
                 )
 
-                if (filteredTracks.isEmpty()) {
+                if (tracks.isEmpty()) {
+                    WalkmanEmptyOnboardingCard(
+                        hasStoragePermission = hasStoragePermission,
+                        onRequestPermissionOrRescan = onRequestStorageOrRescan,
+                        onScanFolder = onScanFolderClick,
+                        onImportFiles = onImportFilesClick
+                    )
+                } else if (filteredTracks.isEmpty()) {
                     VaultEmptyState(hasStoragePermission = hasStoragePermission)
                 } else {
                     val trackListState = rememberLazyListState()
+                    val fastScrollScope = rememberCoroutineScope()
                     val scrolling = trackListState.isScrollInProgress
-                    LazyColumn(
-                        state = trackListState,
-                        modifier = Modifier.weight(1f),
-                        contentPadding = PaddingValues(bottom = 10.dp),
-                        verticalArrangement = Arrangement.spacedBy(8.dp)
-                    ) {
-                        items(filteredTracks, key = { it.id }) { track ->
+                    Box(modifier = Modifier.weight(1f).fillMaxWidth()) {
+                        LazyColumn(
+                            state = trackListState,
+                            modifier = Modifier.fillMaxSize(),
+                            contentPadding = PaddingValues(
+                                end = if (filteredTracks.size >= 20) 20.dp else 0.dp,
+                                bottom = 10.dp
+                            ),
+                            verticalArrangement = Arrangement.spacedBy(8.dp)
+                        ) {
+                            items(
+                                items = filteredTracks,
+                                key = { it.id },
+                                contentType = { "track_row" }
+                            ) { track ->
                             val isCurrent = track.id == currentTrackId
                             val isSelected = track.id in selectedTrackIds
                             VaultTrackCard(
@@ -804,6 +824,19 @@ fun VaultScreen(
                                 modifier = Modifier.animateItem()
                             )
                         }
+                        }
+                        VaultFastScroller(
+                            itemCount = filteredTracks.size,
+                            labelAtIndex = { idx ->
+                                filteredTracks.getOrNull(idx)?.title.orEmpty()
+                            },
+                            onJumpToIndex = { idx ->
+                                fastScrollScope.launch {
+                                    trackListState.scrollToItem(idx)
+                                }
+                            },
+                            modifier = Modifier.align(Alignment.CenterEnd)
+                        )
                     }
                 }
             } else if (!wideTablet && activeGroup != null) {

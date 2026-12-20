@@ -139,6 +139,16 @@ class CyberDspAudioProcessor(
     private var ditherErrR1 = 0f
     private var ditherErrR2 = 0f
 
+    // 1st-order ~15 Hz DC-offset blocker state (protects limiter headroom from asymmetric sub-bass/DC)
+    private var dcPrevInL = 0f
+    private var dcPrevInR = 0f
+    private var dcPrevOutL = 0f
+    private var dcPrevOutR = 0f
+
+    // 2x oversampling previous-sample history for anti-aliased tape warmth saturation
+    private var prevWarmthInL = 0f
+    private var prevWarmthInR = 0f
+
     // Momentary LUFS estimator (ITU-R BS.1770 approximate energy meter)
     private var smoothedLufs = -60f
 
@@ -477,7 +487,9 @@ class CyberDspAudioProcessor(
             }
         }
 
-        // Stage 3B: Stereo field, analog warmth, 3ms Look-Ahead True-Peak Limiter, master envelope & telemetry
+        val dcCoeff = exp(-2.0 * Math.PI * 15.0 / outputSampleRate.coerceAtLeast(8000)).toFloat().coerceIn(0.95f, 0.9995f)
+
+        // Stage 3B: Stereo field, DC blocker, 2x oversampled warmth, 3ms Look-Ahead True-Peak Limiter, master envelope & telemetry
         for (i in 0 until outFrames) {
             currentWidth += (targetWidth - currentWidth) * rampStep
             currentWarmth += (targetWarmth - currentWarmth) * rampStep
@@ -521,6 +533,17 @@ class CyberDspAudioProcessor(
                     }
                 }
 
+                // 15 Hz DC-offset high-pass blocker runs before balance/saturation/limiting so
+                // hard-panned channels stay digitally silent and asymmetric DC cannot eat headroom.
+                val dcOutL = l - dcPrevInL + dcCoeff * dcPrevOutL
+                val dcOutR = r - dcPrevInR + dcCoeff * dcPrevOutR
+                dcPrevInL = l
+                dcPrevInR = r
+                dcPrevOutL = dcOutL
+                dcPrevOutR = dcOutR
+                l = dcOutL
+                r = dcOutR
+
                 if (abs(currentBalance) > 0.005f) {
                     // Equal-power / smooth channel balance (-1 = Left, +1 = Right)
                     val gainL = if (currentBalance > 0f) (1f - currentBalance).coerceIn(0f, 1f) else 1f
@@ -530,16 +553,31 @@ class CyberDspAudioProcessor(
                 }
 
                 if (currentWarmth > 0.005f) {
+                    // 2x oversampled asymmetric tape saturation to reduce high-frequency aliasing harmonics
                     val drive = 1.0f + currentWarmth * 2.4f
                     val normTanh = 1.0f / fastTanh(drive)
                     val bias = 0.04f * currentWarmth
                     val dcOffset = fastTanh(bias) * normTanh
-                    val satL = fastTanh(l * drive + bias) * normTanh - dcOffset
-                    val satR = fastTanh(r * drive + bias) * normTanh - dcOffset
+
+                    val midL = (prevWarmthInL + l) * 0.5f
+                    val midR = (prevWarmthInR + r) * 0.5f
+                    prevWarmthInL = l
+                    prevWarmthInR = r
+
+                    val satL0 = fastTanh(midL * drive + bias) * normTanh - dcOffset
+                    val satL1 = fastTanh(l * drive + bias) * normTanh - dcOffset
+                    val satR0 = fastTanh(midR * drive + bias) * normTanh - dcOffset
+                    val satR1 = fastTanh(r * drive + bias) * normTanh - dcOffset
+                    val satL = (satL0 + satL1) * 0.5f
+                    val satR = (satR0 + satR1) * 0.5f
+
                     val mix = currentWarmth * 0.65f
                     val invMix = 1f - mix
                     l = l * invMix + satL * mix
                     r = r * invMix + satR * mix
+                } else {
+                    prevWarmthInL = l
+                    prevWarmthInR = r
                 }
 
                 if (nightDrc) {
@@ -1312,6 +1350,12 @@ class CyberDspAudioProcessor(
         ditherErrL2 = 0f
         ditherErrR1 = 0f
         ditherErrR2 = 0f
+        dcPrevInL = 0f
+        dcPrevInR = 0f
+        dcPrevOutL = 0f
+        dcPrevOutR = 0f
+        prevWarmthInL = 0f
+        prevWarmthInR = 0f
         smoothedLufs = -60f
         limiterGain = 1f
         drcEnvSq = 0.0005f

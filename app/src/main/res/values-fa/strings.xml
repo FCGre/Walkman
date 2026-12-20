@@ -206,4 +206,6 @@
     <string name="batch_sync_stat_skipped">ردشده: %1$d</string>
     <string name="batch_sync_stat_failed">ناموفق: %1$d</string>
     <string name="action_cancel">انصراف</string>
+    <string name="vault_onboarding_perm_title">اتصال به کتابخانهٔ صوتی</string>
+    <string name="vault_onboarding_perm_body">برای اسکن خودکار فایل‌های FLAC، WAV، MP3 و OPUS دسترسی حافظه را بدهید یا یک پوشه را دستی انتخاب کنید.</string>
 </resources>
