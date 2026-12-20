@@ -177,6 +177,7 @@ fun CyberTacticalButton(
     pulseGlowColor: Color? = null,
     pulseIntensity: Float = 0f,
     enableDefaultHaptic: Boolean = true,
+    contentPadding: androidx.compose.foundation.layout.PaddingValues = androidx.compose.foundation.layout.PaddingValues(0.dp),
     testTag: String? = null,
     content: @Composable BoxScope.() -> Unit
 ) {
@@ -242,6 +243,7 @@ fun CyberTacticalButton(
         interactionSource = interactionSource
     ) {
         Box(
+            modifier = Modifier.padding(contentPadding),
             contentAlignment = Alignment.Center,
             content = content
         )

@@ -36,8 +36,12 @@ import java.io.File
  */
 class NeoPlayerApplication : Application(), SingletonImageLoader.Factory {
 
+    lateinit var container: com.example.di.WalkmanAppContainer
+        private set
+
     override fun onCreate() {
         super.onCreate()
+        container = com.example.di.WalkmanAppContainer(this)
         com.example.util.WalkmanCrashReporter.install(this)
         HardwareProfile.init(this)
         com.example.data.WalkmanHttpClient.init(this)

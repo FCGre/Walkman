@@ -956,7 +956,11 @@ fun VaultScreen(
                         contentPadding = PaddingValues(bottom = 10.dp),
                         verticalArrangement = Arrangement.spacedBy(8.dp)
                     ) {
-                        items(activeGroup.tracks, key = { "${activeGroup.id}_${it.id}" }) { track ->
+                        items(
+                            items = activeGroup.tracks,
+                            key = { "${activeGroup.id}_${it.id}" },
+                            contentType = { "vault_track" }
+                        ) { track ->
                             val isCurrent = track.id == currentTrackId
                             VaultTrackCard(
                                 track = track,
@@ -1081,7 +1085,11 @@ fun VaultScreen(
                             contentPadding = PaddingValues(bottom = 10.dp),
                             verticalArrangement = Arrangement.spacedBy(8.dp)
                         ) {
-                            items(treeLevel.childFolders, key = { "tree_dir_${it.fullSegments.joinToString("/")}" }) { branch ->
+                            items(
+                                items = treeLevel.childFolders,
+                                key = { "tree_dir_${it.fullSegments.joinToString("/")}" },
+                                contentType = { "vault_folder_branch" }
+                            ) { branch ->
                                 CyberPanel(
                                     modifier = Modifier
                                         .fillMaxWidth()
@@ -1126,8 +1134,7 @@ fun VaultScreen(
                                                 if (branch.recursiveTracks.isNotEmpty()) {
                                                     onSelectTrackFromSubset(branch.recursiveTracks, branch.recursiveTracks.first())
                                                 }
-                                            },
-                                            modifier = Modifier.size(38.dp)
+                                            }
                                         ) {
                                             Icon(
                                                 imageVector = WalkmanIcons.PlayArrow,
@@ -1138,7 +1145,11 @@ fun VaultScreen(
                                     }
                                 }
                             }
-                            items(treeLevel.directTracks, key = { "tree_trk_${it.id}" }) { track ->
+                            items(
+                                items = treeLevel.directTracks,
+                                key = { "tree_trk_${it.id}" },
+                                contentType = { "vault_track" }
+                            ) { track ->
                                 val isCurrent = track.id == currentTrackId
                                 VaultTrackCard(
                                     track = track,
@@ -1248,7 +1259,11 @@ fun VaultScreen(
                                     contentPadding = PaddingValues(bottom = 10.dp),
                                     verticalArrangement = Arrangement.spacedBy(8.dp)
                                 ) {
-                                    items(groups, key = { it.id }) { group ->
+                                    items(
+                                        items = groups,
+                                        key = { it.id },
+                                        contentType = { "vault_group" }
+                                    ) { group ->
                                         val isChosen = detailGroup?.id == group.id
                                         CyberPanel(
                                             modifier = Modifier
@@ -1380,7 +1395,11 @@ fun VaultScreen(
                                         contentPadding = PaddingValues(bottom = 10.dp),
                                         verticalArrangement = Arrangement.spacedBy(8.dp)
                                     ) {
-                                        items(detailGroup.tracks, key = { "tab_${detailGroup.id}_${it.id}" }) { track ->
+                                        items(
+                                            items = detailGroup.tracks,
+                                            key = { "tab_${detailGroup.id}_${it.id}" },
+                                            contentType = { "vault_track" }
+                                        ) { track ->
                                             val isCurrent = track.id == currentTrackId
                                             VaultTrackCard(
                                                 track = track,
@@ -1495,7 +1514,11 @@ fun VaultScreen(
                         contentPadding = PaddingValues(bottom = 10.dp),
                         verticalArrangement = Arrangement.spacedBy(8.dp)
                     ) {
-                        items(groups, key = { it.id }) { group ->
+                        items(
+                            items = groups,
+                            key = { it.id },
+                            contentType = { "vault_group" }
+                        ) { group ->
                             CyberPanel(
                                 modifier = Modifier
                                     .fillMaxWidth()

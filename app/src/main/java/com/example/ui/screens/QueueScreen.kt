@@ -1,10 +1,12 @@
 package com.example.ui.screens
 
+import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.detectDragGesturesAfterLongPress
+import androidx.compose.foundation.gestures.detectHorizontalDragGestures
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
@@ -187,20 +189,79 @@ fun QueueScreen(
                     val isCurrent = track.id == currentTrackId
                     val isUpNext = activeIdx >= 0 && index == activeIdx + 1
                     val isDragging = draggingIndex == index
+                    var swipeOffsetX by remember(track.id, index) { mutableFloatStateOf(0f) }
+                    val animatedSwipeX by animateFloatAsState(
+                        targetValue = swipeOffsetX,
+                        label = "queue_swipe_x"
+                    )
+                    val swipeThresholdPx = with(LocalDensity.current) { 88.dp.toPx() }
+                    val canMoveNext = !isCurrent && !isUpNext && activeIdx >= 0
+                    val canRemove = queue.size > 1
 
-                    CyberPanel(
+                    Box(
                         modifier = Modifier
                             .then(if (isDragging) Modifier else Modifier.animateItem())
                             .fillMaxWidth()
                             .zIndex(if (isDragging) 10f else 0f)
-                            .graphicsLayer {
-                                if (isDragging) {
-                                    translationY = dragOffsetY
-                                    scaleX = 1.025f
-                                    scaleY = 1.025f
-                                    shadowElevation = 18f
-                                }
+                    ) {
+                        if (kotlin.math.abs(animatedSwipeX) > 4f) {
+                            val swipingRight = animatedSwipeX > 0f
+                            val bgTint = if (swipingRight) NeonCyan.copy(alpha = 0.24f) else KatanaCrimson.copy(alpha = 0.24f)
+                            val borderTint = if (swipingRight) NeonCyan else KatanaCrimson
+                            Row(
+                                modifier = Modifier
+                                    .matchParentSize()
+                                    .clip(cyberCutShape(8.dp))
+                                    .background(bgTint)
+                                    .border(1.dp, borderTint.copy(alpha = 0.7f), cyberCutShape(8.dp))
+                                    .padding(horizontal = 16.dp),
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = if (swipingRight) Arrangement.Start else Arrangement.End
+                            ) {
+                                Icon(
+                                    imageVector = if (swipingRight) WalkmanIcons.QueueMusic else WalkmanIcons.DeleteOutline,
+                                    contentDescription = if (swipingRight) "Play Next" else "Remove from Queue",
+                                    tint = borderTint,
+                                    modifier = Modifier.size(20.dp)
+                                )
                             }
+                        }
+
+                        CyberPanel(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .graphicsLayer {
+                                    translationX = animatedSwipeX
+                                    if (isDragging) {
+                                        translationY = dragOffsetY
+                                        scaleX = 1.025f
+                                        scaleY = 1.025f
+                                        shadowElevation = 18f
+                                    }
+                                }
+                                .pointerInput(index, activeIdx, queue.size, isCurrent) {
+                                    detectHorizontalDragGestures(
+                                        onDragEnd = {
+                                            if (swipeOffsetX <= -swipeThresholdPx && canRemove) {
+                                                haptics.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                                                onRemoveFromQueue(index)
+                                            } else if (swipeOffsetX >= swipeThresholdPx && canMoveNext) {
+                                                val targetIdx = if (index < activeIdx) activeIdx else (activeIdx + 1)
+                                                haptics.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                                                onMoveQueueItem(index, targetIdx.coerceIn(0, queue.lastIndex))
+                                            }
+                                            swipeOffsetX = 0f
+                                        },
+                                        onDragCancel = { swipeOffsetX = 0f },
+                                        onHorizontalDrag = { change, dragAmount ->
+                                            val next = swipeOffsetX + dragAmount
+                                            if ((next < 0f && canRemove) || (next > 0f && canMoveNext)) {
+                                                change.consume()
+                                                swipeOffsetX = next.coerceIn(-swipeThresholdPx * 1.4f, swipeThresholdPx * 1.4f)
+                                            }
+                                        }
+                                    )
+                                }
                             .pointerInput(queue.size) {
                                 detectDragGesturesAfterLongPress(
                                     onDragStart = {
@@ -394,6 +455,7 @@ fun QueueScreen(
                                 }
                             }
                         }
+                    }
                     }
                 }
             }

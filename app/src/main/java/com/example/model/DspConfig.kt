@@ -57,7 +57,9 @@ data class DspConfig(
     val parametricEnabled: Boolean = false,
     val autoEqProfileId: String = "none",
     val parametricBands: List<ParametricBand> = DEFAULT_PARAMETRIC_BANDS,
-    val nightModeDrc: Boolean = false
+    val nightModeDrc: Boolean = false,
+    val subBassExciter: Float = 0.0f,        // 0.0..1.0 psychoacoustic bass harmonic exciter
+    val sideHighShelfDb: Float = 0.0f        // -6.0..+6.0 dB Mid-Side stereo air/presence EQ
 ) {
     companion object {
         val EQ_FREQUENCIES_HZ = listOf(31, 62, 125, 250, 500, 1000, 2000, 4000, 8000, 16000)

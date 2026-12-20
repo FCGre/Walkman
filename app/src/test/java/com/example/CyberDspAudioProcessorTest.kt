@@ -50,7 +50,7 @@ class CyberDspAudioProcessorTest {
         // 1. Test 24-bit stereo hi-res input (like 24-bit FLAC/WAV)
         val outFormat24 = processor.configure(AudioFormat(48000, 2, C.ENCODING_PCM_24BIT))
         assertEquals(C.ENCODING_PCM_16BIT, outFormat24.encoding)
-        processor.flush()
+        processor.flush(androidx.media3.common.audio.AudioProcessor.StreamMetadata.DEFAULT)
 
         val frames = 1024
         val buf24 = ByteBuffer.allocateDirect(frames * 2 * 3).order(ByteOrder.LITTLE_ENDIAN)
@@ -70,7 +70,7 @@ class CyberDspAudioProcessorTest {
         // 2. Test 16-bit stereo input + Pure Direct bypass
         val outFormat16 = processor.configure(AudioFormat(44100, 2, C.ENCODING_PCM_16BIT))
         assertEquals(C.ENCODING_PCM_16BIT, outFormat16.encoding)
-        processor.flush()
+        processor.flush(androidx.media3.common.audio.AudioProcessor.StreamMetadata.DEFAULT)
 
         AudioEngineBus.updateDspConfig { it.copy(pureDirectBypass = true) }
         val buf16 = ByteBuffer.allocateDirect(frames * 2 * 2).order(ByteOrder.LITTLE_ENDIAN)
@@ -115,7 +115,7 @@ class CyberDspAudioProcessorTest {
 
         val outFormat = processor.configure(AudioFormat(96000, 2, C.ENCODING_PCM_24BIT))
         assertEquals(C.ENCODING_PCM_FLOAT, outFormat.encoding)
-        processor.flush()
+        processor.flush(androidx.media3.common.audio.AudioProcessor.StreamMetadata.DEFAULT)
 
         val frames = 512
         val buf24 = ByteBuffer.allocateDirect(frames * 2 * 3).order(ByteOrder.LITTLE_ENDIAN)
@@ -165,7 +165,7 @@ class CyberDspAudioProcessorTest {
         val outFmt44 = processor.configure(AudioFormat(44100, 2, C.ENCODING_PCM_16BIT))
         assertEquals(48000, outFmt44.sampleRate)
         assertEquals(C.ENCODING_PCM_16BIT, outFmt44.encoding)
-        processor.flush()
+        processor.flush(androidx.media3.common.audio.AudioProcessor.StreamMetadata.DEFAULT)
 
         var totalOutFrames = 0
         repeat(4) { chunk ->
@@ -194,7 +194,7 @@ class CyberDspAudioProcessorTest {
         val outFmt96 = processor.configure(AudioFormat(96000, 2, C.ENCODING_PCM_24BIT))
         assertEquals(48000, outFmt96.sampleRate)
         assertEquals(C.ENCODING_PCM_16BIT, outFmt96.encoding)
-        processor.flush()
+        processor.flush(androidx.media3.common.audio.AudioProcessor.StreamMetadata.DEFAULT)
 
         val hiResFrames = 960
         val rawBytes = ByteArray(hiResFrames * 6)
@@ -269,7 +269,7 @@ class CyberDspAudioProcessorTest {
             )
         )
         processor.configure(AudioFormat(48000, 2, C.ENCODING_PCM_16BIT))
-        processor.flush()
+        processor.flush(androidx.media3.common.audio.AudioProcessor.StreamMetadata.DEFAULT)
 
         val frames = 1024
         val buf = ByteBuffer.allocateDirect(frames * 4).order(ByteOrder.LITTLE_ENDIAN)
@@ -298,7 +298,7 @@ class CyberDspAudioProcessorTest {
         AudioEngineBus.updateDspConfig {
             it.copy(monoDownmix = false, channelBalance = 1.0f, parametricEnabled = false, fineVolumeGain = 1.0f)
         }
-        processor.flush()
+        processor.flush(androidx.media3.common.audio.AudioProcessor.StreamMetadata.DEFAULT)
         // First buffer ramps smoothly (anti-click), second buffer is fully settled
         buf.rewind()
         processor.queueInput(buf)
@@ -370,7 +370,7 @@ class CyberDspAudioProcessorTest {
             )
             val outFmt = processor.configure(AudioFormat(44100, 2, C.ENCODING_PCM_16BIT))
             assertEquals(48000, outFmt.sampleRate)
-            processor.flush()
+            processor.flush(androidx.media3.common.audio.AudioProcessor.StreamMetadata.DEFAULT)
 
             var totalOutFrames = 0
             repeat(4) { chunk ->
@@ -473,7 +473,7 @@ class CyberDspAudioProcessorTest {
             AudioEngineBus.setDspConfig(DspConfig(pureDirectBypass = true))
             val processor = CyberDspAudioProcessor(preferFloatOutput = true, targetOutputSampleRateHz = 48000)
             processor.configure(AudioFormat(48000, 2, C.ENCODING_PCM_16BIT))
-            processor.flush()
+            processor.flush(androidx.media3.common.audio.AudioProcessor.StreamMetadata.DEFAULT)
 
             // Feed 2048 stereo frames (75 Hz bass on L, 750 Hz mid on R)
             val frames = 2048
@@ -562,7 +562,7 @@ class CyberDspAudioProcessorTest {
             val outFmt16 = pipeline.configure(AudioFormat(44100, 2, C.ENCODING_PCM_16BIT))
             assertEquals("Standard 44.1 kHz must pass through without resampling", 44100, outFmt16.sampleRate)
             assertEquals(C.ENCODING_PCM_FLOAT, outFmt16.encoding)
-            pipeline.flush()
+            pipeline.flush(androidx.media3.common.audio.AudioProcessor.StreamMetadata.DEFAULT)
 
             val frames = 2048
             val in16 = ByteBuffer.allocateDirect(frames * 4).order(ByteOrder.LITTLE_ENDIAN)
@@ -587,7 +587,7 @@ class CyberDspAudioProcessorTest {
             AudioEngineBus.clearLiveFast()
             val outFmt24 = pipeline.configure(AudioFormat(96000, 2, C.ENCODING_PCM_24BIT))
             assertEquals("96 kHz without USB DAC must cleanly align to 48 kHz", 48000, outFmt24.sampleRate)
-            pipeline.flush()
+            pipeline.flush(androidx.media3.common.audio.AudioProcessor.StreamMetadata.DEFAULT)
 
             val in24 = ByteBuffer.allocateDirect(frames * 6).order(ByteOrder.LITTLE_ENDIAN)
             for (i in 0 until frames) {
@@ -610,7 +610,7 @@ class CyberDspAudioProcessorTest {
             val monoFmt = monoDsp.configure(AudioFormat(44100, 1, C.ENCODING_PCM_24BIT))
             assertEquals(1, monoFmt.channelCount)
             assertEquals(C.ENCODING_PCM_16BIT, monoFmt.encoding)
-            monoDsp.flush()
+            monoDsp.flush(androidx.media3.common.audio.AudioProcessor.StreamMetadata.DEFAULT)
 
             val monoFrames = 512
             val monoRaw = ByteArray(monoFrames * 3)
@@ -647,7 +647,7 @@ class CyberDspAudioProcessorTest {
 
             val processor = CyberDspAudioProcessor(preferFloatOutput = true)
             processor.configure(AudioFormat(48000, 2, C.ENCODING_PCM_16BIT))
-            processor.flush()
+            processor.flush(androidx.media3.common.audio.AudioProcessor.StreamMetadata.DEFAULT)
 
             val frames = 1024
             val input = ByteBuffer.allocateDirect(frames * 4).order(ByteOrder.LITTLE_ENDIAN)
@@ -816,7 +816,7 @@ class CyberDspAudioProcessorTest {
             )
             val drcProcessor = CyberDspAudioProcessor(preferFloatOutput = true)
             drcProcessor.configure(AudioFormat(48000, 2, C.ENCODING_PCM_16BIT))
-            drcProcessor.flush()
+            drcProcessor.flush(androidx.media3.common.audio.AudioProcessor.StreamMetadata.DEFAULT)
 
             val frames = 1024
             var quietMax = 0f

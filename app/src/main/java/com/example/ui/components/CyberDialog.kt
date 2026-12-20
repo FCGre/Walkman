@@ -215,8 +215,8 @@ fun CyberModalDialog(
                         modifier = Modifier
                             .fillMaxWidth()
                             .background(VoidBlack.copy(alpha = 0.35f))
-                            .padding(horizontal = 12.dp, vertical = 6.dp),
-                        horizontalArrangement = Arrangement.End,
+                            .padding(horizontal = 14.dp, vertical = 10.dp),
+                        horizontalArrangement = Arrangement.spacedBy(10.dp, Alignment.End),
                         verticalAlignment = Alignment.CenterVertically
                     ) {
                         dismissButton?.invoke(this)

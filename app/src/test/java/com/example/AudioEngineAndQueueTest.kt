@@ -138,7 +138,7 @@ class AudioEngineAndQueueTest {
         assertEquals(48_000, outFormat.sampleRate)
         assertEquals(2, outFormat.channelCount)
         assertEquals(C.ENCODING_PCM_16BIT, outFormat.encoding)
-        processor.flush()
+        processor.flush(androidx.media3.common.audio.AudioProcessor.StreamMetadata.DEFAULT)
 
         val frameCount = 512
         val inputBuffer = ByteBuffer.allocateDirect(frameCount * 4).order(ByteOrder.nativeOrder())
@@ -314,7 +314,7 @@ class AudioEngineAndQueueTest {
             val dacOutFmt = processor.configure(AudioProcessor.AudioFormat(96_000, 2, C.ENCODING_PCM_24BIT))
             assertEquals("USB DAC direct mode must preserve 96kHz native rate", 96_000, dacOutFmt.sampleRate)
             assertEquals("Float32 output must emit ENCODING_PCM_FLOAT", C.ENCODING_PCM_FLOAT, dacOutFmt.encoding)
-            processor.flush()
+            processor.flush(androidx.media3.common.audio.AudioProcessor.StreamMetadata.DEFAULT)
 
             // Feed hot +6 dB boosted sine wave into Look-Ahead True-Peak Limiter
             AudioEngineBus.setDspConfig(

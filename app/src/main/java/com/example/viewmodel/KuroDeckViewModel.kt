@@ -145,16 +145,27 @@ class KuroDeckViewModel(
     }
     private val safeScope = viewModelScope + startupExceptionHandler
 
-    private val prefs = KuroDeckPreferences(application)
-    private val libraryRepository = com.example.data.db.WalkmanLibraryRepository(
-        dao = com.example.data.db.WalkmanDatabase.getInstance(application).walkmanDao(),
-        legacyPrefs = prefs
-    )
+    private val appContainer: com.example.di.WalkmanAppContainer? =
+        (application as? com.example.NeoPlayerApplication)?.let { app ->
+            runCatching { app.container }.getOrNull()
+        }
+    private val prefs = appContainer?.preferences ?: KuroDeckPreferences(application)
+    private val libraryRepository = appContainer?.libraryRepository
+        ?: com.example.data.db.WalkmanLibraryRepository(
+            dao = com.example.data.db.WalkmanDatabase.getInstance(application).walkmanDao(),
+            legacyPrefs = prefs
+        )
     private val metadataCoordinator = TrackMetadataCoordinator(application, libraryRepository)
-    private val batchSyncCoordinator = BatchMetadataSyncCoordinator(application, libraryRepository)
+    private val batchSyncCoordinator = appContainer?.batchMetadataSyncCoordinator
+        ?: BatchMetadataSyncCoordinator(application, libraryRepository)
     private val _batchSyncProgress = MutableStateFlow(BatchSyncProgress())
     val batchSyncProgress: StateFlow<BatchSyncProgress> = _batchSyncProgress.asStateFlow()
     private var batchSyncJob: Job? = null
+    private val replayGainScanCoordinator = appContainer?.replayGainScanCoordinator
+        ?: ReplayGainScanCoordinator(application, libraryRepository)
+    private val _replayGainScanProgress = MutableStateFlow(ReplayGainScanProgress())
+    val replayGainScanProgress: StateFlow<ReplayGainScanProgress> = _replayGainScanProgress.asStateFlow()
+    private var replayGainLibraryScanJob: Job? = null
     private var mediaStoreObserver: android.database.ContentObserver? = null
     private val deviceProfiler = OutputDeviceProfiler(application)
     private val dspManager = DspProfileManager(prefs, safeScope)
@@ -2717,6 +2728,18 @@ class KuroDeckViewModel(
         }
     }
 
+    fun updateSubBassExciter(amount: Float) {
+        dspManager.updateAndPersistDebounced(_uiState.value.activeOutputRoute) {
+            it.copy(subBassExciter = amount.coerceIn(0f, 1f))
+        }
+    }
+
+    fun updateSideHighShelfDb(db: Float) {
+        dspManager.updateAndPersistDebounced(_uiState.value.activeOutputRoute) {
+            it.copy(sideHighShelfDb = db.coerceIn(-6f, 6f))
+        }
+    }
+
     fun updateCrossfeed(amount: Float) {
         dspManager.updateAndPersistDebounced(_uiState.value.activeOutputRoute) {
             it.copy(crossfeedAmount = amount.coerceIn(0f, 1f))
@@ -3241,8 +3264,47 @@ class KuroDeckViewModel(
         _batchSyncProgress.value = BatchSyncProgress()
     }
 
+    fun startReplayGainLibraryScan(onlyMissing: Boolean = true) {
+        val snapshotTracks = _uiState.value.tracks
+        if (snapshotTracks.isEmpty()) return
+        replayGainLibraryScanJob?.cancel()
+        replayGainLibraryScanJob = safeScope.launch {
+            replayGainScanCoordinator.scanTracks(
+                tracks = snapshotTracks,
+                onlyMissing = onlyMissing,
+                onProgress = { prog -> _replayGainScanProgress.value = prog },
+                onTrackScanned = { trackId, gainDb ->
+                    _uiState.update { state ->
+                        val updatedTracks = state.tracks.map { t ->
+                            if (t.id == trackId) t.copy(replayGainDb = gainDb) else t
+                        }
+                        val updatedQueue = resolveQueueTracks(updatedTracks, state.queueTrackIds)
+                        val updatedCurrent = state.currentTrack?.let { cur ->
+                            if (cur.id == trackId) {
+                                AudioEngineBus.activeTrackReplayGainDb = gainDb
+                                cur.copy(replayGainDb = gainDb)
+                            } else cur
+                        }
+                        state.copy(
+                            tracks = updatedTracks,
+                            queueTracks = updatedQueue,
+                            currentTrack = updatedCurrent
+                        )
+                    }
+                }
+            )
+        }
+    }
+
+    fun cancelReplayGainLibraryScan() {
+        replayGainLibraryScanJob?.cancel()
+        replayGainLibraryScanJob = null
+        _replayGainScanProgress.update { it.copy(isRunning = false, isDone = true) }
+    }
+
     override fun onCleared() {
         batchSyncJob?.cancel()
+        replayGainLibraryScanJob?.cancel()
         mediaStoreObserver?.let { obs ->
             try {
                 getApplication<Application>().contentResolver.unregisterContentObserver(obs)

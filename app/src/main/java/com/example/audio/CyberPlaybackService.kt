@@ -533,7 +533,7 @@ class CyberPlaybackService : MediaSessionService() {
     }
 
     private fun applyAudioOffloadPreference(player: ExoPlayer, allowOffload: Boolean) {
-        runCatching {
+        try {
             val offloadMode = if (allowOffload) {
                 TrackSelectionParameters.AudioOffloadPreferences.AUDIO_OFFLOAD_MODE_ENABLED
             } else {
@@ -547,11 +547,12 @@ class CyberPlaybackService : MediaSessionService() {
                 .buildUpon()
                 .setAudioOffloadPreferences(prefs)
                 .build()
+        } catch (_: Exception) {
         }
     }
 
     private fun registerDynamicAudioRouteWatcher() {
-        runCatching {
+        try {
             val audioManager = getSystemService(AUDIO_SERVICE) as? AudioManager ?: return
             var initialized = false
             val callback = object : AudioDeviceCallback() {
@@ -606,6 +607,7 @@ class CyberPlaybackService : MediaSessionService() {
             }
             audioDeviceCallback = callback
             audioManager.registerAudioDeviceCallback(callback, Handler(Looper.getMainLooper()))
+        } catch (_: Exception) {
         }
     }
 
@@ -712,11 +714,12 @@ class CyberPlaybackService : MediaSessionService() {
     }
 
     private fun launchMainActivity() {
-        runCatching {
+        try {
             val openIntent = Intent(this, MainActivity::class.java).apply {
                 addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_SINGLE_TOP)
             }
             startActivity(openIntent)
+        } catch (_: Exception) {
         }
     }
 
@@ -812,9 +815,10 @@ class CyberPlaybackService : MediaSessionService() {
         dolbySpatialManager = null
         AudioEngineBus.activeAudioSessionId = 0
         audioDeviceCallback?.let { cb ->
-            runCatching {
+            try {
                 val audioManager = getSystemService(AUDIO_SERVICE) as? AudioManager
                 audioManager?.unregisterAudioDeviceCallback(cb)
+            } catch (_: Exception) {
             }
         }
         audioDeviceCallback = null
@@ -850,8 +854,9 @@ class CyberPlaybackService : MediaSessionService() {
             C.SPATIALIZATION_BEHAVIOR_NEVER
         }
         if (player.audioAttributes.spatializationBehavior != targetBehavior) {
-            runCatching {
+            try {
                 player.setAudioAttributes(buildWalkmanAudioAttributes(allowSpatial), true)
+            } catch (_: Exception) {
             }
         }
         val sessionId = player.audioSessionId

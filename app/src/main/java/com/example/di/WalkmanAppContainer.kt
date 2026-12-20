@@ -29,4 +29,8 @@ class WalkmanAppContainer(
     internal val batchMetadataSyncCoordinator: BatchMetadataSyncCoordinator by lazy {
         BatchMetadataSyncCoordinator(application, libraryRepository)
     }
+
+    internal val replayGainScanCoordinator: com.example.viewmodel.ReplayGainScanCoordinator by lazy {
+        com.example.viewmodel.ReplayGainScanCoordinator(application, libraryRepository)
+    }
 }

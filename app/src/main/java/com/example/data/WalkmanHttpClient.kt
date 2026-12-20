@@ -43,9 +43,10 @@ object WalkmanHttpClient {
             .followSslRedirects(true)
             .retryOnConnectionFailure(true)
         if (cacheDir != null) {
-            runCatching {
+            try {
                 cacheDir.mkdirs()
                 builder.cache(Cache(cacheDir, CACHE_SIZE_BYTES))
+            } catch (_: Exception) {
             }
         }
         return builder.build()

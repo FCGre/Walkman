@@ -96,6 +96,7 @@ fun PixelLedSpectrumVisualizer(
     val displayBands = remember { FloatArray(32) }
     val displayPeaks = remember { FloatArray(32) }
     val peakHoldTimer = remember { FloatArray(32) }
+    val peakVelocity = remember { FloatArray(32) }
     val frameTick = remember { mutableLongStateOf(0L) }
     val wavePath = remember { Path() }
     val waveFillPath = remember { Path() }
@@ -113,8 +114,9 @@ fun PixelLedSpectrumVisualizer(
                 lastNanos = now
 
                 signalLive = effectiveLive || AudioEngineBus.isLiveSignalFresh()
-                val attackAlpha = (1f - exp(-dt * 62f)).coerceIn(0.18f, 1f)
-                val releaseAlpha = (1f - exp(-dt * 14f)).coerceIn(0.05f, 0.85f)
+                // Studio RTA ballistics: near-instant transient attack + smooth exponential release
+                val attackAlpha = (1f - exp(-dt * 88f)).coerceIn(0.28f, 1f)
+                val releaseAlpha = (1f - exp(-dt * 15.5f)).coerceIn(0.05f, 0.85f)
                 val targets = AudioEngineBus.liveSpectrumTargets
 
                 for (i in 0 until 32) {
@@ -131,11 +133,15 @@ fun PixelLedSpectrumVisualizer(
                     val curPeak = displayPeaks[i]
                     if (clamped >= curPeak) {
                         displayPeaks[i] = clamped
-                        peakHoldTimer[i] = 0.14f
+                        peakHoldTimer[i] = 0.22f
+                        peakVelocity[i] = 0f
                     } else if (peakHoldTimer[i] > 0f) {
                         peakHoldTimer[i] = (peakHoldTimer[i] - dt).coerceAtLeast(0f)
                     } else {
-                        val nextPeak = max(clamped, curPeak - dt * 0.68f)
+                        // Gravity-accelerated peak-hold drop (mimics real hardware LED meters)
+                        val vel = (peakVelocity[i] + dt * 2.1f).coerceAtMost(2.4f)
+                        peakVelocity[i] = vel
+                        val nextPeak = max(clamped, curPeak - dt * vel)
                         displayPeaks[i] = if (nextPeak < 0.003f) 0f else nextPeak
                     }
 

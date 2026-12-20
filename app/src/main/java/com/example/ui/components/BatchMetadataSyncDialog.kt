@@ -6,6 +6,7 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -13,6 +14,7 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.shape.CutCornerShape
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
@@ -202,7 +204,9 @@ fun BatchMetadataSyncDialog(
                             .fillMaxWidth()
                             .height(6.dp),
                         color = if (progress.isDone) SignalGreen else CyberYellow,
-                        trackColor = ChassisDark
+                        trackColor = ChassisDark,
+                        gapSize = 0.dp,
+                        drawStopIndicator = {}
                     )
                     Row(
                         modifier = Modifier.fillMaxWidth(),
@@ -233,43 +237,58 @@ fun BatchMetadataSyncDialog(
             if (progress.isRunning) {
                 CyberTacticalButton(
                     onClick = onCancelSync,
-                    modifier = Modifier.height(48.dp),
+                    modifier = Modifier
+                        .height(44.dp)
+                        .widthIn(min = 116.dp),
                     containerColor = PanelElevated,
                     borderColor = KatanaCrimson,
+                    contentPadding = PaddingValues(horizontal = 22.dp),
                     testTag = "batch_sync_cancel_button"
                 ) {
                     Text(
                         text = stringResource(R.string.batch_sync_cancel),
                         style = MaterialTheme.typography.labelLarge,
-                        color = KatanaCrimson
+                        color = KatanaCrimson,
+                        maxLines = 1,
+                        softWrap = false
                     )
                 }
             } else if (progress.isDone) {
                 CyberTacticalButton(
                     onClick = onDismiss,
-                    modifier = Modifier.height(48.dp),
+                    modifier = Modifier
+                        .height(44.dp)
+                        .widthIn(min = 116.dp),
                     containerColor = SignalGreen,
                     borderColor = BoneWhite,
+                    contentPadding = PaddingValues(horizontal = 22.dp),
                     testTag = "batch_sync_close_button"
                 ) {
                     Text(
                         text = stringResource(R.string.batch_sync_close),
                         style = MaterialTheme.typography.labelLarge,
-                        color = VoidBlack
+                        color = VoidBlack,
+                        maxLines = 1,
+                        softWrap = false
                     )
                 }
             } else {
                 CyberTacticalButton(
                     onClick = { onStartSync(selectedSource, onlyMissing) },
-                    modifier = Modifier.height(48.dp),
+                    modifier = Modifier
+                        .height(44.dp)
+                        .widthIn(min = 132.dp),
                     containerColor = NeonCyan,
                     borderColor = BoneWhite,
+                    contentPadding = PaddingValues(horizontal = 20.dp),
                     testTag = "batch_sync_start_button"
                 ) {
                     Text(
                         text = stringResource(R.string.batch_sync_start),
                         style = MaterialTheme.typography.labelLarge,
-                        color = VoidBlack
+                        color = VoidBlack,
+                        maxLines = 1,
+                        softWrap = false
                     )
                 }
             }
@@ -278,15 +297,20 @@ fun BatchMetadataSyncDialog(
             {
                 CyberTacticalButton(
                     onClick = onDismiss,
-                    modifier = Modifier.height(48.dp),
+                    modifier = Modifier
+                        .height(44.dp)
+                        .widthIn(min = 104.dp),
                     containerColor = PanelElevated,
                     borderColor = SteelBorder,
+                    contentPadding = PaddingValues(horizontal = 18.dp),
                     testTag = "batch_sync_dismiss_button"
                 ) {
                     Text(
                         text = stringResource(R.string.action_cancel),
                         style = MaterialTheme.typography.labelLarge,
-                        color = BoneWhite
+                        color = BoneWhite,
+                        maxLines = 1,
+                        softWrap = false
                     )
                 }
             }

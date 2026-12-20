@@ -178,7 +178,7 @@ class ExampleRobolectricTest {
     )
     assertEquals(48000, outFmt.sampleRate)
     assertEquals(2, outFmt.channelCount)
-    dsp.flush()
+    dsp.flush(androidx.media3.common.audio.AudioProcessor.StreamMetadata.DEFAULT)
 
     val frames = 512
     val inBuf = java.nio.ByteBuffer.allocateDirect(frames * 4).order(java.nio.ByteOrder.nativeOrder())

@@ -152,7 +152,7 @@ jobs:
       - name: Resolve app version from Gradle
         run: |
           APP_VERSION=$(grep -m1 'versionName' app/build.gradle.kts | sed -E 's/.*"([^"]+)".*/\1/')
-          echo "APP_VERSION=${APP_VERSION:-1.8.0}" >> "$GITHUB_ENV"
+          echo "APP_VERSION=${APP_VERSION:-1.9.0}" >> "$GITHUB_ENV"
 
       - name: Build Standalone Debug APKs (arm64-v8a & armeabi-v7a)
         run: |

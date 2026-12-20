@@ -149,12 +149,23 @@ class CyberDspAudioProcessor(
     private var prevWarmthInL = 0f
     private var prevWarmthInR = 0f
 
+    // Psychoacoustic Sub-Bass Harmonic Exciter state (< 95 Hz tap -> soft harmonics -> clean blend)
+    private var exciterLpL = 0f
+    private var exciterLpR = 0f
+    private var currentSubBassExciter = 0f
+
+    // Mid-Side Stereo Air/Presence High-Shelf EQ (6.5 kHz on Side channel only)
+    private val sideHighShelf = BiquadFilter()
+    private var lastConfiguredSideShelfDb = 0f
+
     // Momentary LUFS estimator (ITU-R BS.1770 approximate energy meter)
     private var smoothedLufs = -60f
 
-    private val fft = RealTimeFft(fftSize = 1024, bandCount = 32)
-    private val fftRing = FloatArray(1024)
-    private val fftOrdered = FloatArray(1024)
+    private val fft = RealTimeFft(fftSize = 2048, bandCount = 32)
+    private val fftRingL = FloatArray(2048)
+    private val fftRingR = FloatArray(2048)
+    private val fftOrderedL = FloatArray(2048)
+    private val fftOrderedR = FloatArray(2048)
     private val liveBandScratch = FloatArray(32)
     private val livePeakScratch = FloatArray(32)
     private var fftWriteIndex = 0
@@ -257,7 +268,10 @@ class CyberDspAudioProcessor(
     override fun queueInput(inputBuffer: ByteBuffer) {
         if (!audioThreadBoosted) {
             audioThreadBoosted = true
-            runCatching { Process.setThreadPriority(Process.THREAD_PRIORITY_URGENT_AUDIO) }
+            try {
+                Process.setThreadPriority(Process.THREAD_PRIORITY_URGENT_AUDIO)
+            } catch (_: Throwable) {
+            }
         }
         val encoding = inputAudioFormat.encoding
         val channels = inputAudioFormat.channelCount.coerceAtLeast(1)
@@ -388,6 +402,8 @@ class CyberDspAudioProcessor(
         val targetPreamp = if (bypass) 1f else 10.0.pow(config.preampDb / 20.0).toFloat()
         val targetWidth = if (bypass) 1f else config.stereoWidth.coerceIn(0f, 1.8f)
         val targetWarmth = if (bypass) 0f else config.tapeWarmth.coerceIn(0f, 1f)
+        val targetExciter = if (bypass) 0f else config.subBassExciter.coerceIn(0f, 1f)
+        val sideShelfActive = !bypass && abs(config.sideHighShelfDb) > 0.05f
         val targetBalance = if (bypass) 0f else config.channelBalance.coerceIn(-1f, 1f)
         val monoDownmix = !bypass && config.monoDownmix
         val targetFineVol = config.fineVolumeGain.coerceIn(0.05f, 1f)
@@ -488,11 +504,13 @@ class CyberDspAudioProcessor(
         }
 
         val dcCoeff = exp(-2.0 * Math.PI * 15.0 / outputSampleRate.coerceAtLeast(8000)).toFloat().coerceIn(0.95f, 0.9995f)
+        val exciterLpAlpha = (1.0 - exp(-2.0 * Math.PI * 95.0 / outputSampleRate.coerceAtLeast(8000))).toFloat().coerceIn(0.002f, 0.2f)
 
-        // Stage 3B: Stereo field, DC blocker, 2x oversampled warmth, 3ms Look-Ahead True-Peak Limiter, master envelope & telemetry
+        // Stage 3B: Stereo field, Mid-Side air EQ, Sub-Bass exciter, DC blocker, 2x oversampled warmth, 3ms Look-Ahead Limiter
         for (i in 0 until outFrames) {
             currentWidth += (targetWidth - currentWidth) * rampStep
             currentWarmth += (targetWarmth - currentWarmth) * rampStep
+            currentSubBassExciter += (targetExciter - currentSubBassExciter) * rampStep
             currentBalance += (targetBalance - currentBalance) * rampStep
             currentFineVolume += (targetFineVol - currentFineVolume) * rampStep
             currentSleepFade += (targetSleepFade - currentSleepFade) * 0.004f
@@ -525,12 +543,27 @@ class CyberDspAudioProcessor(
                         r = newR
                     }
 
-                    if (abs(currentWidth - 1f) > 0.005f) {
+                    if (sideShelfActive || abs(currentWidth - 1f) > 0.005f) {
                         val mid = (l + r) * 0.5f
-                        val side = (l - r) * 0.5f * currentWidth
+                        var side = (l - r) * 0.5f * currentWidth
+                        if (sideShelfActive) {
+                            side = sideHighShelf.process(side)
+                        }
                         l = mid + side
                         r = mid - side
                     }
+                }
+
+                // Psychoacoustic Sub-Bass Harmonic Exciter: generates crisp 2nd/3rd harmonics from <95 Hz
+                if (currentSubBassExciter > 0.005f) {
+                    exciterLpL += exciterLpAlpha * (l - exciterLpL)
+                    exciterLpR += exciterLpAlpha * (r - exciterLpR)
+                    val drive = 1.0f + currentSubBassExciter * 3.0f
+                    val harmL = fastTanh(exciterLpL * drive) - exciterLpL
+                    val harmR = fastTanh(exciterLpR * drive) - exciterLpR
+                    val blend = currentSubBassExciter * 0.42f
+                    l += harmL * blend
+                    r += harmR * blend
                 }
 
                 // 15 Hz DC-offset high-pass blocker runs before balance/saturation/limiting so
@@ -697,8 +730,9 @@ class CyberDspAudioProcessor(
                 sumSqR += r * r
                 sumProdLR += l * r
 
-                fftRing[fftWriteIndex] = (l + r) * 0.5f
-                fftWriteIndex = (fftWriteIndex + 1) and 1023
+                fftRingL[fftWriteIndex] = l
+                fftRingR[fftWriteIndex] = r
+                fftWriteIndex = (fftWriteIndex + 1) and 2047
 
                 if (scopeOn) {
                     oscDecimCounter++
@@ -924,8 +958,9 @@ class CyberDspAudioProcessor(
                 val absM = abs(mono)
                 if (absM > peakL) peakL = absM
                 sumSqL += mono * mono
-                fftRing[fftWriteIndex] = mono
-                fftWriteIndex = (fftWriteIndex + 1) and 1023
+                fftRingL[fftWriteIndex] = mono
+                fftRingR[fftWriteIndex] = mono
+                fftWriteIndex = (fftWriteIndex + 1) and 2047
 
                 if (scopeOn) {
                     oscDecimCounter++
@@ -1002,14 +1037,17 @@ class CyberDspAudioProcessor(
             smoothedVuL = (if (meterL > smoothedVuL) meterL else smoothedVuL * 0.62f + meterL * 0.38f).coerceIn(0f, 1f)
             smoothedVuR = (if (meterR > smoothedVuR) meterR else smoothedVuR * 0.62f + meterR * 0.38f).coerceIn(0f, 1f)
 
-            val tailLen = 1024 - fftWriteIndex
-            System.arraycopy(fftRing, fftWriteIndex, fftOrdered, 0, tailLen)
+            val tailLen = 2048 - fftWriteIndex
+            System.arraycopy(fftRingL, fftWriteIndex, fftOrderedL, 0, tailLen)
+            System.arraycopy(fftRingR, fftWriteIndex, fftOrderedR, 0, tailLen)
             if (fftWriteIndex > 0) {
-                System.arraycopy(fftRing, 0, fftOrdered, tailLen, fftWriteIndex)
+                System.arraycopy(fftRingL, 0, fftOrderedL, tailLen, fftWriteIndex)
+                System.arraycopy(fftRingR, 0, fftOrderedR, tailLen, fftWriteIndex)
             }
             val vizSens = AudioEngineBus.visualizerSensitivity.coerceIn(0.6f, 1.5f)
-            val bass = fft.analyzeFast(
-                monoSamples = fftOrdered,
+            val bass = fft.analyzeFastStereo(
+                leftSamples = fftOrderedL,
+                rightSamples = fftOrderedR,
                 sampleRateHz = outputSampleRate,
                 sensitivity = vizSens,
                 outBands = liveBandScratch,
@@ -1311,6 +1349,16 @@ class CyberDspAudioProcessor(
             activeParaCount = pCount
             maxParaBoostDb = peakParaBoost
         }
+
+        val sideGainDb = config.sideHighShelfDb.coerceIn(-6f, 6f)
+        if (force || abs(sideGainDb - lastConfiguredSideShelfDb) > 0.01f) {
+            lastConfiguredSideShelfDb = sideGainDb
+            if (abs(sideGainDb) > 0.05f && 6500.0 < sr * 0.46) {
+                sideHighShelf.configure(BiquadFilter.FilterType.HIGH_SHELF, sr, 6500.0, sideGainDb.toDouble(), 0.72)
+            } else {
+                sideHighShelf.configure(BiquadFilter.FilterType.HIGH_SHELF, sr, 6500.0, 0.0, 0.72)
+            }
+        }
     }
 
     override fun onFlush(streamMetadata: AudioProcessor.StreamMetadata) {
@@ -1356,6 +1404,9 @@ class CyberDspAudioProcessor(
         dcPrevOutR = 0f
         prevWarmthInL = 0f
         prevWarmthInR = 0f
+        exciterLpL = 0f
+        exciterLpR = 0f
+        sideHighShelf.reset()
         smoothedLufs = -60f
         limiterGain = 1f
         drcEnvSq = 0.0005f
@@ -1368,7 +1419,8 @@ class CyberDspAudioProcessor(
 
     override fun onReset() {
         resetProcessingState()
-        fftRing.fill(0f)
+        fftRingL.fill(0f)
+        fftRingR.fill(0f)
         oscRingL.fill(0f)
         oscRingR.fill(0f)
         fftWriteIndex = 0

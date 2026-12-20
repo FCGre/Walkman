@@ -153,15 +153,16 @@ fun LyricsTerminalSheet(
                 }
 
                 Row(
-                    horizontalArrangement = Arrangement.spacedBy(5.dp),
+                    horizontalArrangement = Arrangement.spacedBy(2.dp),
                     verticalAlignment = Alignment.CenterVertically
                 ) {
+                    val headerChipHeight = 34.dp
+                    val chipShape = CutCornerShape(4.dp)
+
                     if (lyrics.isNotEmpty() && track != null) {
                         Box(
                             modifier = Modifier
-                                .clip(CutCornerShape(4.dp))
-                                .background(if (cardSelectMode) SignalGreen else PanelSlate)
-                                .border(1.dp, SignalGreen.copy(alpha = 0.8f), CutCornerShape(4.dp))
+                                .height(48.dp)
                                 .clickable {
                                     cardSelectMode = !cardSelectMode
                                     if (cardSelectMode && selectedLineIndices.isEmpty()) {
@@ -169,10 +170,16 @@ fun LyricsTerminalSheet(
                                         selectedLineIndices = (start until minOf(start + 3, lyrics.size)).toSet()
                                     }
                                 }
-                                .padding(horizontal = 8.dp, vertical = 8.dp)
-                                .testTag("lyrics_card_mode_button")
+                                .testTag("lyrics_card_mode_button"),
+                            contentAlignment = Alignment.Center
                         ) {
                             Row(
+                                modifier = Modifier
+                                    .height(headerChipHeight)
+                                    .clip(chipShape)
+                                    .background(if (cardSelectMode) SignalGreen else PanelSlate)
+                                    .border(1.dp, SignalGreen.copy(alpha = 0.8f), chipShape)
+                                    .padding(horizontal = 9.dp),
                                 horizontalArrangement = Arrangement.spacedBy(4.dp),
                                 verticalAlignment = Alignment.CenterVertically
                             ) {
@@ -185,7 +192,9 @@ fun LyricsTerminalSheet(
                                 Text(
                                     text = "CARD",
                                     style = MaterialTheme.typography.labelSmall.copy(fontSize = 9.sp),
-                                    color = if (cardSelectMode) VoidBlack else SignalGreen
+                                    color = if (cardSelectMode) VoidBlack else SignalGreen,
+                                    maxLines = 1,
+                                    softWrap = false
                                 )
                             }
                         }
@@ -194,14 +203,18 @@ fun LyricsTerminalSheet(
                     // Online LRCLIB Synced Fetch Button
                     Box(
                         modifier = Modifier
-                            .clip(CutCornerShape(4.dp))
-                            .background(if (isFetchingOnline) CyberYellow.copy(alpha = 0.22f) else PanelSlate)
-                            .border(1.dp, CyberYellow.copy(alpha = 0.78f), CutCornerShape(4.dp))
+                            .height(48.dp)
                             .clickable(enabled = !isFetchingOnline && track != null, onClick = onFetchOnlineClick)
-                            .padding(horizontal = 8.dp, vertical = 8.dp)
-                            .testTag("fetch_online_lyrics_button")
+                            .testTag("fetch_online_lyrics_button"),
+                        contentAlignment = Alignment.Center
                     ) {
                         Row(
+                            modifier = Modifier
+                                .height(headerChipHeight)
+                                .clip(chipShape)
+                                .background(if (isFetchingOnline) CyberYellow.copy(alpha = 0.22f) else PanelSlate)
+                                .border(1.dp, CyberYellow.copy(alpha = 0.78f), chipShape)
+                                .padding(horizontal = 9.dp),
                             horizontalArrangement = Arrangement.spacedBy(4.dp),
                             verticalAlignment = Alignment.CenterVertically
                         ) {
@@ -222,21 +235,27 @@ fun LyricsTerminalSheet(
                             Text(
                                 text = if (isFetchingOnline) "SYNC..." else "ONLINE",
                                 style = MaterialTheme.typography.labelSmall.copy(fontSize = 9.sp),
-                                color = CyberYellow
+                                color = CyberYellow,
+                                maxLines = 1,
+                                softWrap = false
                             )
                         }
                     }
 
                     Box(
                         modifier = Modifier
-                            .clip(CutCornerShape(4.dp))
-                            .background(PanelSlate)
-                            .border(1.dp, NeonCyan.copy(alpha = 0.7f), CutCornerShape(4.dp))
+                            .height(48.dp)
                             .clickable(onClick = onImportLrcClick)
-                            .padding(horizontal = 8.dp, vertical = 8.dp)
-                            .testTag("import_lrc_button")
+                            .testTag("import_lrc_button"),
+                        contentAlignment = Alignment.Center
                     ) {
                         Row(
+                            modifier = Modifier
+                                .height(headerChipHeight)
+                                .clip(chipShape)
+                                .background(PanelSlate)
+                                .border(1.dp, NeonCyan.copy(alpha = 0.7f), chipShape)
+                                .padding(horizontal = 9.dp),
                             horizontalArrangement = Arrangement.spacedBy(4.dp),
                             verticalAlignment = Alignment.CenterVertically
                         ) {
@@ -249,25 +268,32 @@ fun LyricsTerminalSheet(
                             Text(
                                 text = ".LRC",
                                 style = MaterialTheme.typography.labelSmall.copy(fontSize = 9.sp),
-                                color = NeonCyan
+                                color = NeonCyan,
+                                maxLines = 1,
+                                softWrap = false
                             )
                         }
                     }
 
                     IconButton(
                         onClick = onDismiss,
-                        modifier = Modifier
-                            .size(40.dp)
-                            .clip(CutCornerShape(4.dp))
-                            .background(PanelSlate)
-                            .border(1.dp, SteelBorder, CutCornerShape(4.dp))
-                            .testTag("close_lyrics_button")
+                        modifier = Modifier.testTag("close_lyrics_button")
                     ) {
-                        Icon(
-                            imageVector = WalkmanIcons.Close,
-                            contentDescription = "Close Lyrics",
-                            tint = BoneWhite
-                        )
+                        Box(
+                            modifier = Modifier
+                                .size(headerChipHeight)
+                                .clip(chipShape)
+                                .background(PanelSlate)
+                                .border(1.dp, SteelBorder, chipShape),
+                            contentAlignment = Alignment.Center
+                        ) {
+                            Icon(
+                                imageVector = WalkmanIcons.Close,
+                                contentDescription = "Close Lyrics",
+                                tint = BoneWhite,
+                                modifier = Modifier.size(18.dp)
+                            )
+                        }
                     }
                 }
             }

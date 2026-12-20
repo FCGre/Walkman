@@ -4,6 +4,34 @@ All notable changes to **Walkman** are documented in this file.
 
 The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and this project strictly adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html) (`vMAJOR.MINOR.PATCH`, with deterministic Android `versionCode = MAJOR * 10000 + MINOR * 100 + PATCH`).
 
+## [1.9.0] - 2026-12-20
+
+### Added
+- **2048-Point Stereo Blackman-Harris FFT Visualizer (`RealTimeFft`, `CyberDspAudioProcessor`):**
+  - Doubled FFT resolution from `1024` to `2048` points (`23.4 Hz` bin spacing at `48 kHz`) with a 4-term Blackman-Harris window (`-92 dB` sidelobe rejection) and exact coherent-gain calibration.
+  - Switched to single-pass Hermitian complex-packed stereo power-spectrum analysis (`x = L + j·R`) so out-of-phase wide stereo mixes and hard-panned instruments never cancel out.
+  - Added parabolic peak interpolation, calibrated `-66 dBFS .. -2 dBFS` RTA scaling, faster transient attack, and gravity-accelerated hardware-style peak-hold decay.
+- **Audio DSP Upgrades (`CyberDspAudioProcessor`, `DspConfig`):**
+  - Added a psychoacoustic **Sub-Bass Harmonic Exciter** (`< 95 Hz` tap generating soft upper-bass harmonics) and a 64-bit **Mid-Side 6.5 kHz Stereo Air/Presence High-Shelf EQ** acting exclusively on the stereo Side channel.
+- **ReplayGain Background Scan Queue (`ReplayGainScanCoordinator`):**
+  - Wired `ReplayGainScanner` into a coroutine background scanner persisting loudness gains into Room (`cached_tracks.replayGainDb`) and updating live playback gain + UI state.
+- **Queue Swipe Gestures & Status Badges (`QueueScreen`, `DeckScreen`):**
+  - Added smooth horizontal swipe gestures on queue rows (swipe left to remove, swipe right to move to Play Next) with visual reveals and haptic feedback.
+  - Added compact `USB BIT` (active USB DAC direct-rate mode) and `RG ±X.X` (scanned ReplayGain) telemetry badges on the **Deck** header.
+
+### Fixed
+- **Batch Sync Dialog Buttons & Progress Bar (`BatchMetadataSyncDialog`, `CyberDialog`, `CyberTacticalButton`):**
+  - Added optional `contentPadding` support to `CyberTacticalButton`, comfortable footer spacing (`10.dp`), minimum balanced button widths (`104–132.dp`), and single-line text so `CANCEL`, `START SYNC`, `STOP`, and `DONE` never squish or clip.
+  - Removed Material 3's stray right-edge progress dot (`gapSize = 0.dp`, `drawStopIndicator = {}`).
+- **Lyrics Terminal Header Alignment (`LyricsTerminalSheet`):**
+  - Unified `CARD`, `ONLINE`, `.LRC`, and close `X` buttons to identical `34.dp` bordered visual heights inside accessible `48.dp` touch targets.
+
+### Changed
+- **Architecture, Performance & Testing:**
+  - Wired `WalkmanAppContainer` directly inside `NeoPlayerApplication` and `KuroDeckViewModel` as the central manual DI root.
+  - Added `contentType` hints across all remaining **Audio Vault** `LazyColumn` lists, fixed folder play button `48.dp` touch target, and expanded `baseline-prof.txt` with newly added hot-path classes.
+  - Eliminated unused `runCatching` warnings across `CyberPlaybackService`, `CyberDspAudioProcessor`, and `WalkmanHttpClient`, migrated deprecated `flush()` calls in tests to `flush(AudioProcessor.StreamMetadata.DEFAULT)`, and added `VisualizerAndMigrationV19Test` covering FFT accuracy, stereo out-of-phase detection, Sub-Bass Exciter, Mid-Side EQ, and Room v1→v3 migration.
+
 ## [1.8.0] - 2026-12-20
 
 ### Added

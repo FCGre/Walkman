@@ -8,7 +8,7 @@
   </p>
 
   <p>
-    <img src="https://img.shields.io/badge/v1.8.0-FCEE0A?style=flat-square&label=Release&labelColor=0D111C" alt="Release v1.8.0" />
+    <img src="https://img.shields.io/badge/v1.9.0-FCEE0A?style=flat-square&label=Release&labelColor=0D111C" alt="Release v1.9.0" />
     <img src="https://img.shields.io/badge/Android%207.0%2B-FF2A3B?style=flat-square&logo=android&logoColor=white" alt="Android 7.0+" />
     <img src="https://img.shields.io/badge/Kotlin%202.5-7F52FF?style=flat-square&logo=kotlin&logoColor=white" alt="Kotlin 2.5" />
     <img src="https://img.shields.io/badge/Compose%20M3-00F0FF?style=flat-square&logo=jetpackcompose&logoColor=070910" alt="Jetpack Compose" />

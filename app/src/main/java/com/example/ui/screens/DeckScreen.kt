@@ -689,6 +689,42 @@ private fun DeckHeaderCodecSubtitle(
             ),
             color = MutedSteel
         )
+        if (AudioEngineBus.usbDacDirectRateEnabled && AudioEngineBus.supportedUsbDacRates.isNotEmpty()) {
+            Box(
+                modifier = Modifier
+                    .background(NeonCyan.copy(alpha = 0.16f), CutCornerShape(3.dp))
+                    .border(0.75.dp, NeonCyan.copy(alpha = 0.72f), CutCornerShape(3.dp))
+                    .padding(horizontal = 4.dp, vertical = 1.dp)
+                    .testTag("deck_usb_bitperfect_badge")
+            ) {
+                Text(
+                    text = "USB BIT",
+                    style = MaterialTheme.typography.labelSmall.copy(fontSize = 8.5.sp),
+                    color = NeonCyan,
+                    maxLines = 1,
+                    softWrap = false
+                )
+            }
+        }
+        val activeRg = AudioEngineBus.activeTrackReplayGainDb
+        if (activeRg != null) {
+            val rgText = String.format(Locale.US, "RG %+.1f", activeRg)
+            Box(
+                modifier = Modifier
+                    .background(CyberYellow.copy(alpha = 0.14f), CutCornerShape(3.dp))
+                    .border(0.75.dp, CyberYellow.copy(alpha = 0.65f), CutCornerShape(3.dp))
+                    .padding(horizontal = 4.dp, vertical = 1.dp)
+                    .testTag("deck_replaygain_badge")
+            ) {
+                Text(
+                    text = rgText,
+                    style = MaterialTheme.typography.labelSmall.copy(fontSize = 8.5.sp),
+                    color = CyberYellow,
+                    maxLines = 1,
+                    softWrap = false
+                )
+            }
+        }
         if (btBattery != null) {
             val batColor = when {
                 btBattery!! <= 20 -> KatanaCrimson

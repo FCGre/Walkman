@@ -24,3 +24,16 @@ HSPLcom/example/data/WalkmanHttpClient;->**(**)**
 HSPLcom/example/data/db/WalkmanDatabase;->**(**)**
 HSPLcom/example/data/db/WalkmanLibraryRepository;->**(**)**
 HSPLcom/example/util/WalkmanCrashReporter;->**(**)**
+HSPLcom/example/di/WalkmanAppContainer;->**(**)**
+HSPLcom/example/ui/theme/BilingualTypographyKt;->**(**)**
+HSPLcom/example/ui/components/VaultFastScrollerKt;->**(**)**
+HSPLcom/example/ui/components/WalkmanSliderKt;->**(**)**
+HSPLcom/example/ui/components/WalkmanEmptyOnboardingCardKt;->**(**)**
+HSPLcom/example/ui/components/WalkmanPredictiveBackContainerKt;->**(**)**
+HSPLcom/example/ui/components/NowPlayingCardRenderer;->**(**)**
+HSPLcom/example/audio/RealTimeFft;->**(**)**
+HSPLcom/example/audio/UsbBitPerfectHelper;->**(**)**
+HSPLcom/example/audio/ReplayGainScanner;->**(**)**
+HSPLcom/example/viewmodel/BatchMetadataSyncCoordinator;->**(**)**
+HSPLcom/example/viewmodel/ReplayGainScanCoordinator;->**(**)**
+HSPLcom/example/viewmodel/LibraryRefreshCoordinator;->**(**)**
