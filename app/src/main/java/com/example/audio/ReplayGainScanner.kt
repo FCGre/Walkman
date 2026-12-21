@@ -53,6 +53,42 @@ object ReplayGainScanner {
         )
     }
 
+    data class AlbumLoudnessResult(
+        val albumKey: String,
+        val integratedLufs: Float,
+        val albumGainDb: Float,
+        val trackCount: Int
+    )
+
+    /**
+     * Computes energy-averaged Album ReplayGain per album key from track integrated LUFS values,
+     * preserving intentional quiet-vs-loud dynamics between tracks inside the same album.
+     */
+    fun computeAlbumGainByKey(
+        albumTracksLufs: Map<String, List<Float>>,
+        referenceLufs: Double = DEFAULT_REFERENCE_LUFS
+    ): Map<String, AlbumLoudnessResult> {
+        val out = LinkedHashMap<String, AlbumLoudnessResult>(albumTracksLufs.size)
+        for ((albumKey, lufsList) in albumTracksLufs) {
+            val valid = lufsList.filter { it.isFinite() && it > -65f }
+            if (valid.isEmpty()) continue
+            var energySum = 0.0
+            for (lufs in valid) {
+                energySum += Math.pow(10.0, (lufs.toDouble() + 0.691) / 10.0)
+            }
+            val meanEnergy = (energySum / valid.size.toDouble()).coerceAtLeast(1e-10)
+            val albumLufs = (-0.691 + 10.0 * log10(meanEnergy)).coerceIn(-70.0, 0.0)
+            val albumGainDb = (referenceLufs - albumLufs).coerceIn(-18.0, 12.0)
+            out[albumKey] = AlbumLoudnessResult(
+                albumKey = albumKey,
+                integratedLufs = albumLufs.toFloat(),
+                albumGainDb = albumGainDb.toFloat(),
+                trackCount = valid.size
+            )
+        }
+        return out
+    }
+
     /**
      * Scans a track URI on [Dispatchers.IO] using 3 short representative windows (~4s each)
      * across the duration for fast battery-friendly ReplayGain normalization.

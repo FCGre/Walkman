@@ -25,8 +25,10 @@ import coil3.request.allowHardware
 import com.example.R
 import com.example.audio.AudioEngineBus
 import com.example.audio.CyberPlaybackService
+import com.example.audio.DualCrossfadeEngine
 import com.example.audio.OutputDeviceProfiler
 import com.example.audio.RealTimeFft
+import com.example.audio.ReplayGainScanner
 import com.example.audio.WalkmanSfxEngine
 import com.example.data.KuroDeckPreferences
 import com.example.data.LocalLibraryScanner
@@ -125,7 +127,8 @@ data class KuroDeckUiState(
     val customEqPresets: List<EqPreset> = emptyList(),
     val bookmarks: List<TrackBookmark> = emptyList(),
     val playStats: Map<String, TrackPlayStat> = emptyMap(),
-    val tagOverrides: Map<String, TrackTagOverride> = emptyMap()
+    val tagOverrides: Map<String, TrackTagOverride> = emptyMap(),
+    val undoRemovedQueueTitle: String? = null
 )
 
 @OptIn(ExperimentalCoroutinesApi::class)
@@ -166,6 +169,9 @@ class KuroDeckViewModel(
     private val _replayGainScanProgress = MutableStateFlow(ReplayGainScanProgress())
     val replayGainScanProgress: StateFlow<ReplayGainScanProgress> = _replayGainScanProgress.asStateFlow()
     private var replayGainLibraryScanJob: Job? = null
+    private data class RemovedQueueSnapshot(val trackId: String, val index: Int, val title: String)
+    private var lastRemovedQueueEntry: RemovedQueueSnapshot? = null
+    private var undoBannerJob: Job? = null
     private var mediaStoreObserver: android.database.ContentObserver? = null
     private val deviceProfiler = OutputDeviceProfiler(application)
     private val dspManager = DspProfileManager(prefs, safeScope)
@@ -404,9 +410,10 @@ class KuroDeckViewModel(
         safeScope.launch(startupExceptionHandler) {
             deviceProfiler.routeSnapshot.collect { snap ->
                 _uiState.update { it.copy(activeOutputRoute = snap.route) }
-                runCatching {
+                try {
                     com.example.audio.DolbySpatialManager(getApplication())
                         .refreshState(AudioEngineBus.currentConfigSnapshot.pureDirectBypass)
+                } catch (_: Throwable) {
                 }
                 val banner = dspManager.handleOutputRouteChange(snap.route, snap.matchedAutoEqId)
                 if (banner != null) {
@@ -649,6 +656,7 @@ class KuroDeckViewModel(
                     } else {
                         patched
                     }
+                    recomputeAlbumReplayGains(patched)
                     _uiState.update {
                         it.copy(
                             tracks = patched,
@@ -668,7 +676,10 @@ class KuroDeckViewModel(
                             replayGainDb = active.replayGainDb
                         )
                         refreshActiveTrackAssets(active)
-                        runCatching { syncAllWidgetsAndTile(context, active, _uiState.value.isPlaying) }
+                        try {
+                            syncAllWidgetsAndTile(context, active, _uiState.value.isPlaying)
+                        } catch (_: Throwable) {
+                        }
                     }
                     val ctrl = activeControllerOrNull()
                     if (ctrl != null && ctrl.mediaItemCount == 0) {
@@ -707,10 +718,11 @@ class KuroDeckViewModel(
                 val beforeBytes = artDir.walkTopDown().filter { it.isFile }.sumOf { it.length() } +
                     File(ctx.cacheDir, "neo_track_index_v1.bin").length() +
                     File(ctx.cacheDir, "neo_flac_meta_v1.bin").length()
-                runCatching {
+                try {
                     val loader = SingletonImageLoader.get(ctx)
                     loader.memoryCache?.clear()
                     loader.diskCache?.clear()
+                } catch (_: Throwable) {
                 }
                 com.example.data.TrackIndexCache.clear(ctx)
                 libraryRepository.clearCachedTracks()
@@ -1510,8 +1522,14 @@ class KuroDeckViewModel(
                                 val remaining = (dur - pos).coerceAtLeast(0L)
                                 val fadeInMs = (fadeMs / 2L).coerceIn(500L, 2500L)
                                 AudioEngineBus.crossfadeGain = when {
-                                    remaining < fadeMs -> (remaining.toFloat() / fadeMs.toFloat()).coerceIn(0.05f, 1f)
-                                    pos < fadeInMs -> (pos.toFloat() / fadeInMs.toFloat()).coerceIn(0.15f, 1f)
+                                    remaining < fadeMs -> {
+                                        val outProgress = (1f - (remaining.toFloat() / fadeMs.toFloat())).coerceIn(0f, 1f)
+                                        DualCrossfadeEngine.equalPowerOutGain(outProgress).coerceAtLeast(0.05f)
+                                    }
+                                    pos < fadeInMs -> {
+                                        val inProgress = (pos.toFloat() / fadeInMs.toFloat()).coerceIn(0f, 1f)
+                                        DualCrossfadeEngine.equalPowerInGain(inProgress).coerceAtLeast(0.15f)
+                                    }
                                     else -> 1.0f
                                 }
                             } else if (AudioEngineBus.crossfadeGain != 1.0f) {
@@ -1746,14 +1764,60 @@ class KuroDeckViewModel(
         if (index !in currentQueue.indices || currentQueue.size <= 1) return
         val removedId = currentQueue.removeAt(index)
         val removedTrack = state.tracks.firstOrNull { it.id == removedId }
+        val removedTitle = removedTrack?.title?.uppercase() ?: "TRACK"
+        lastRemovedQueueEntry = RemovedQueueSnapshot(trackId = removedId, index = index, title = removedTitle)
+        undoBannerJob?.cancel()
         _uiState.update {
             it.copy(
                 queueTrackIds = currentQueue,
                 queueTracks = resolveQueueTracks(it.tracks, currentQueue),
-                statusBanner = "REMOVED FROM QUEUE // ${removedTrack?.title?.uppercase() ?: "TRACK"}"
+                undoRemovedQueueTitle = removedTitle,
+                statusBanner = "REMOVED FROM QUEUE // $removedTitle"
             )
         }
         queueWindow.applyRemove(mediaController, removedId)
+        undoBannerJob = safeScope.launch {
+            delay(5000L)
+            dismissUndoRemoveFromQueue()
+        }
+    }
+
+    fun undoRemoveFromQueue() {
+        val entry = lastRemovedQueueEntry ?: return
+        lastRemovedQueueEntry = null
+        undoBannerJob?.cancel()
+        undoBannerJob = null
+        val state = _uiState.value
+        val track = state.tracks.firstOrNull { it.id == entry.trackId } ?: run {
+            _uiState.update { it.copy(undoRemovedQueueTitle = null) }
+            return
+        }
+        val currentQueue = state.queueTrackIds.ifEmpty { state.tracks.map { it.id } }.toMutableList()
+        if (entry.trackId !in currentQueue) {
+            val insertAt = entry.index.coerceIn(0, currentQueue.size)
+            currentQueue.add(insertAt, entry.trackId)
+            val neighborAfterId = if (insertAt < currentQueue.lastIndex) currentQueue[insertAt + 1] else null
+            _uiState.update {
+                it.copy(
+                    queueTrackIds = currentQueue,
+                    queueTracks = resolveQueueTracks(it.tracks, currentQueue),
+                    undoRemovedQueueTitle = null
+                )
+            }
+            queueWindow.applyAppend(mediaController, track)
+            queueWindow.applyMove(mediaController, track.id, neighborAfterId)
+        } else {
+            _uiState.update { it.copy(undoRemovedQueueTitle = null) }
+        }
+    }
+
+    fun dismissUndoRemoveFromQueue() {
+        lastRemovedQueueEntry = null
+        undoBannerJob?.cancel()
+        undoBannerJob = null
+        if (_uiState.value.undoRemovedQueueTitle != null) {
+            _uiState.update { it.copy(undoRemovedQueueTitle = null) }
+        }
     }
 
     // --- Custom Playlists CRUD ---
@@ -2136,7 +2200,10 @@ class KuroDeckViewModel(
     }
 
     fun refreshBluetoothBattery() {
-        runCatching { deviceProfiler.refreshNow() }
+        try {
+            deviceProfiler.refreshNow()
+        } catch (_: Throwable) {
+        }
     }
 
     // --- Sleep Timer ---
@@ -2499,11 +2566,12 @@ class KuroDeckViewModel(
             _uiState.update { it.copy(isScanning = true, statusBanner = "INSPECTING FLAC / AUDIO HEADERS...") }
 
             uris.forEach { uri ->
-                runCatching {
+                try {
                     context.contentResolver.takePersistableUriPermission(
                         uri,
                         Intent.FLAG_GRANT_READ_URI_PERMISSION
                     )
+                } catch (_: Throwable) {
                 }
             }
 
@@ -2543,11 +2611,12 @@ class KuroDeckViewModel(
             val context = getApplication<Application>()
             _uiState.update { it.copy(isScanning = true, statusBanner = "SCANNING FOLDER (FLAC / CUE / LRC)...") }
 
-            runCatching {
+            try {
                 context.contentResolver.takePersistableUriPermission(
                     treeUri,
                     Intent.FLAG_GRANT_READ_URI_PERMISSION
                 )
+            } catch (_: Throwable) {
             }
 
             val scanned = LocalLibraryScanner.scanFolderTree(context, treeUri)
@@ -3265,6 +3334,22 @@ class KuroDeckViewModel(
         _batchSyncProgress.value = BatchSyncProgress()
     }
 
+    private fun recomputeAlbumReplayGains(tracks: List<AudioTrack>) {
+        val grouped = LinkedHashMap<String, MutableList<Float>>()
+        for (t in tracks) {
+            val rg = t.replayGainDb ?: continue
+            if (!rg.isFinite()) continue
+            val key = "${t.albumArtist.ifBlank { t.artist }}::${t.album}".lowercase(java.util.Locale.ROOT)
+            val estLufs = (ReplayGainScanner.DEFAULT_REFERENCE_LUFS - rg.toDouble()).toFloat()
+            grouped.getOrPut(key) { ArrayList() }.add(estLufs)
+        }
+        val computed = ReplayGainScanner.computeAlbumGainByKey(grouped)
+        AudioEngineBus.albumReplayGainMap.clear()
+        for ((k, res) in computed) {
+            AudioEngineBus.albumReplayGainMap[k] = res.albumGainDb
+        }
+    }
+
     fun startReplayGainLibraryScan(onlyMissing: Boolean = true) {
         val snapshotTracks = _uiState.value.tracks
         if (snapshotTracks.isEmpty()) return
@@ -3294,6 +3379,7 @@ class KuroDeckViewModel(
                     }
                 }
             )
+            recomputeAlbumReplayGains(_uiState.value.tracks)
         }
     }
 
@@ -3304,6 +3390,7 @@ class KuroDeckViewModel(
     }
 
     override fun onCleared() {
+        undoBannerJob?.cancel()
         batchSyncJob?.cancel()
         replayGainLibraryScanJob?.cancel()
         mediaStoreObserver?.let { obs ->

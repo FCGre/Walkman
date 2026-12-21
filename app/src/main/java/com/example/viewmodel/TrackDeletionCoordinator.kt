@@ -35,11 +35,17 @@ internal class TrackDeletionCoordinator(
 
         // Remove imported SAF URIs + favorite flags
         for (track in deletedTracks) {
-            runCatching { prefs.removeImportedUri(track.uri) }
+            try {
+                prefs.removeImportedUri(track.uri)
+            } catch (_: Throwable) {
+            }
         }
         val favs = state.tracks.filter { it.isFavorite && it.id in deletedIds }.map { it.id }
         for (id in favs) {
-            runCatching { prefs.toggleFavorite(id) }
+            try {
+                prefs.toggleFavorite(id)
+            } catch (_: Throwable) {
+            }
         }
 
         // Prune deleted IDs from playlists and persist changed playlists

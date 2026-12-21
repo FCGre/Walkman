@@ -1,6 +1,11 @@
 package com.example.ui.screens
 
+import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.slideInVertically
+import androidx.compose.animation.slideOutVertically
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -27,6 +32,7 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
@@ -84,6 +90,9 @@ fun QueueScreen(
     onToggleShuffle: () -> Unit,
     onReshuffleQueue: () -> Unit = {},
     onCycleRepeat: () -> Unit,
+    undoRemovedTitle: String? = null,
+    onUndoRemove: () -> Unit = {},
+    onDismissUndo: () -> Unit = {},
     modifier: Modifier = Modifier
 ) {
     val activeIdx = queue.indexOfFirst { it.id == currentTrackId }
@@ -456,6 +465,65 @@ fun QueueScreen(
                             }
                         }
                     }
+                    }
+                }
+            }
+
+            AnimatedVisibility(
+                visible = undoRemovedTitle != null,
+                enter = fadeIn() + slideInVertically { it / 2 },
+                exit = fadeOut() + slideOutVertically { it / 2 }
+            ) {
+                undoRemovedTitle?.let { removedTitle ->
+                    CyberPanel(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .testTag("queue_undo_banner"),
+                        borderColor = NeonCyan,
+                        glowAccent = NeonCyan,
+                        cutSize = 8.dp
+                    ) {
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(start = 12.dp, end = 4.dp, top = 4.dp, bottom = 4.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(8.dp)
+                        ) {
+                            Text(
+                                text = "$removedTitle • ${stringResource(R.string.undo_removed_queue)}",
+                                style = MaterialTheme.typography.bodySmall,
+                                color = BoneWhite,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis,
+                                modifier = Modifier.weight(1f)
+                            )
+                            TextButton(
+                                onClick = onUndoRemove,
+                                modifier = Modifier
+                                    .minimumInteractiveComponentSize()
+                                    .testTag("queue_undo_button")
+                            ) {
+                                Text(
+                                    text = stringResource(R.string.undo_action),
+                                    style = MaterialTheme.typography.labelMedium,
+                                    color = CyberYellow
+                                )
+                            }
+                            IconButton(
+                                onClick = onDismissUndo,
+                                modifier = Modifier
+                                    .size(48.dp)
+                                    .testTag("queue_undo_dismiss")
+                            ) {
+                                Icon(
+                                    imageVector = WalkmanIcons.Close,
+                                    contentDescription = stringResource(R.string.action_close),
+                                    tint = MutedSteel,
+                                    modifier = Modifier.size(16.dp)
+                                )
+                            }
+                        }
                     }
                 }
             }

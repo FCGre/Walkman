@@ -416,4 +416,18 @@
     <string name="vault_swipe_play_next">پخش بعدی</string>
     <string name="cd_selected">انتخاب شده</string>
     <string name="cd_not_selected">انتخاب نشده</string>
+    <string name="lyrics_copied_toast">متن کپی شد</string>
+    <string name="lyrics_tap_copy_hint">لمس خط: کپی • لمس زمان: پرش</string>
+    <string name="dsp_ab_compare">مقایسه A/B</string>
+    <string name="dsp_ab_compare_sub">بای‌پس لحظه‌ای با هم‌ترازسازی بلندی صدا</string>
+    <string name="dsp_clip_badge">کلیپ</string>
+    <string name="dsp_lufs_label">LUFS</string>
+    <string name="undo_action">بازگردانی</string>
+    <string name="undo_removed_queue">از صف حذف شد</string>
+    <string name="undo_moved_next">به پخش بعدی منتقل شد</string>
+    <string name="details_waveform_title">موج صوتی و دینامیک</string>
+    <string name="details_crest_factor">ضریب پیک (تخمین DR)</string>
+    <string name="details_album_gain">گین آلبوم (ReplayGain)</string>
+    <string name="details_live_lufs">بلندی لحظه‌ای خروجی</string>
+    <string name="deck_gesture_hint">سوایپ بالا: متن • پایین: جزئیات</string>
 </resources>

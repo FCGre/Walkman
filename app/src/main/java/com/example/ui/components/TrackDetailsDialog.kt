@@ -51,9 +51,18 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.compose.foundation.Canvas
+import androidx.compose.ui.geometry.CornerRadius
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.platform.LocalLayoutDirection
+import androidx.compose.ui.unit.LayoutDirection
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import coil3.compose.AsyncImage
 import coil3.request.ImageRequest
 import com.example.R
+import com.example.audio.AudioEngineBus
+import com.example.audio.DualCrossfadeEngine
 import com.example.model.AudioTrack
 import com.example.model.TrackPlayStat
 import com.example.ui.theme.BoneWhite
@@ -453,6 +462,64 @@ fun TrackDetailsDialog(
                         track.replayGainDb?.let { String.format(Locale.US, "%+.2f dB", it) }
                             ?: stringResource(R.string.details_not_scanned)
                     )
+                    val albumKey = "${track.albumArtist.ifBlank { track.artist }}::${track.album}".lowercase(Locale.ROOT)
+                    val albumGainDb = remember(albumKey) { AudioEngineBus.albumReplayGainMap[albumKey] }
+                    if (albumGainDb != null) {
+                        DetailRow(
+                            stringResource(R.string.details_album_gain),
+                            String.format(Locale.US, "%+.2f dB", albumGainDb)
+                        )
+                    }
+                }
+
+                // Mini Waveform & Dynamics (Crest Factor / Live K-Weighted LUFS)
+                val crestDb = remember(track.waveformPeaks) {
+                    DualCrossfadeEngine.estimateCrestFactorDb(track.waveformPeaks)
+                }
+                val liveLufs by AudioEngineBus.momentaryLufs.collectAsStateWithLifecycle()
+                if (track.waveformPeaks.isNotEmpty() || crestDb != null || liveLufs > -59f) {
+                    DetailsSectionCard(title = stringResource(R.string.details_waveform_title), accent = SignalGreen) {
+                        if (track.waveformPeaks.isNotEmpty()) {
+                            val peaks = track.waveformPeaks
+                            Canvas(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .height(44.dp)
+                                    .background(VoidBlack.copy(alpha = 0.5f), CutCornerShape(4.dp))
+                                    .padding(horizontal = 4.dp, vertical = 4.dp)
+                            ) {
+                                val count = peaks.size.coerceAtMost(96)
+                                if (count <= 0) return@Canvas
+                                val step = size.width / count.toFloat()
+                                val barW = (step * 0.68f).coerceAtLeast(1.5f)
+                                val midY = size.height * 0.5f
+                                val stride = peaks.size.toFloat() / count.toFloat()
+                                for (i in 0 until count) {
+                                    val p = peaks[(i * stride).toInt().coerceIn(0, peaks.lastIndex)].coerceIn(0.04f, 1f)
+                                    val halfH = (p * size.height * 0.46f).coerceAtLeast(1.5f)
+                                    val barColor = if (p > 0.90f) CyberYellow else NeonCyan
+                                    drawRoundRect(
+                                        color = barColor.copy(alpha = 0.85f),
+                                        topLeft = Offset(i * step, midY - halfH),
+                                        size = Size(barW, halfH * 2f),
+                                        cornerRadius = CornerRadius(1.5f, 1.5f)
+                                    )
+                                }
+                            }
+                        }
+                        if (crestDb != null) {
+                            DetailRow(
+                                stringResource(R.string.details_crest_factor),
+                                String.format(Locale.US, "%.1f dB (DR~%d)", crestDb, crestDb.toInt().coerceIn(1, 20))
+                            )
+                        }
+                        if (liveLufs > -59f) {
+                            DetailRow(
+                                stringResource(R.string.details_live_lufs),
+                                String.format(Locale.US, "%.1f LUFS", liveLufs)
+                            )
+                        }
+                    }
                 }
 
                 // File & Artwork Details
@@ -608,13 +675,15 @@ private fun DetailRow(
             color = MutedSteel,
             modifier = Modifier.padding(end = 10.dp)
         )
-        Text(
-            text = value,
-            style = MaterialTheme.typography.labelSmall.copy(fontSize = 10.5.sp),
-            color = BoneWhite,
-            maxLines = maxLines,
-            overflow = TextOverflow.Ellipsis
-        )
+        androidx.compose.runtime.CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Ltr) {
+            Text(
+                text = value,
+                style = MaterialTheme.typography.labelSmall.copy(fontSize = 10.5.sp),
+                color = BoneWhite,
+                maxLines = maxLines,
+                overflow = TextOverflow.Ellipsis
+            )
+        }
     }
 }
 

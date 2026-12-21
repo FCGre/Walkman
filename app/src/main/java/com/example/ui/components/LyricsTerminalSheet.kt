@@ -97,6 +97,15 @@ fun LyricsTerminalSheet(
     var cardSelectMode by remember { mutableStateOf(false) }
     var selectedLineIndices by remember(track?.id, lyrics.size) { mutableStateOf<Set<Int>>(emptySet()) }
     var isRenderingCard by remember { mutableStateOf(false) }
+    var copiedLyricIndex by remember { mutableStateOf<Int?>(null) }
+    val haptics = rememberCyberHaptics()
+
+    LaunchedEffect(copiedLyricIndex) {
+        if (copiedLyricIndex != null) {
+            kotlinx.coroutines.delay(1500L)
+            copiedLyricIndex = null
+        }
+    }
 
     val cardBg = VoidBlack
     val cardPanel = ChassisDark
@@ -403,6 +412,16 @@ fun LyricsTerminalSheet(
                 }
             }
 
+            if (lyrics.isNotEmpty() && !cardSelectMode) {
+                Text(
+                    text = stringResource(R.string.lyrics_tap_copy_hint),
+                    style = MaterialTheme.typography.labelSmall.copy(fontSize = 8.5.sp),
+                    color = DimSteel,
+                    maxLines = 1,
+                    modifier = Modifier.padding(horizontal = 4.dp)
+                )
+            }
+
             // Terminal Body
             Box(
                 modifier = Modifier
@@ -481,6 +500,7 @@ fun LyricsTerminalSheet(
                             val isActive = idx == activeIdx
                             val isSynced = line.timeMs >= 0L
                             val isSelectedForCard = cardSelectMode && idx in selectedLineIndices
+                            val isRecentlyCopied = copiedLyricIndex == idx
                             val textColor by animateColorAsState(
                                 targetValue = when {
                                     isSelectedForCard -> SignalGreen
@@ -497,21 +517,23 @@ fun LyricsTerminalSheet(
                                     .clip(CutCornerShape(4.dp))
                                     .background(
                                         when {
+                                            isRecentlyCopied -> SignalGreen.copy(alpha = 0.22f)
                                             isSelectedForCard -> SignalGreen.copy(alpha = 0.16f)
                                             isActive -> CyberYellow.copy(alpha = 0.12f)
                                             else -> VoidBlack.copy(alpha = 0.25f)
                                         }
                                     )
                                     .border(
-                                        width = if (isSelectedForCard || isActive) 1.dp else 0.5.dp,
+                                        width = if (isRecentlyCopied || isSelectedForCard || isActive) 1.dp else 0.5.dp,
                                         color = when {
+                                            isRecentlyCopied -> SignalGreen
                                             isSelectedForCard -> SignalGreen
                                             isActive -> CyberYellow.copy(alpha = 0.7f)
                                             else -> SteelBorder.copy(alpha = 0.35f)
                                         },
                                         shape = CutCornerShape(4.dp)
                                     )
-                                    .clickable(enabled = cardSelectMode || isSynced) {
+                                    .clickable {
                                         if (cardSelectMode) {
                                             selectedLineIndices = if (idx in selectedLineIndices) {
                                                 selectedLineIndices - idx
@@ -520,8 +542,11 @@ fun LyricsTerminalSheet(
                                             } else {
                                                 selectedLineIndices
                                             }
-                                        } else if (isSynced) {
-                                            onSeekTo((line.timeMs - lyricsOffsetMs).coerceAtLeast(0L))
+                                        } else {
+                                            val cm = context.getSystemService(android.content.Context.CLIPBOARD_SERVICE) as? android.content.ClipboardManager
+                                            cm?.setPrimaryClip(android.content.ClipData.newPlainText("Lyric Line", line.text))
+                                            haptics.click()
+                                            copiedLyricIndex = idx
                                         }
                                     }
                                     .padding(horizontal = 10.dp, vertical = 8.dp),
@@ -538,7 +563,14 @@ fun LyricsTerminalSheet(
                                     Text(
                                         text = formatLyricTimestamp(line.timeMs),
                                         style = MaterialTheme.typography.labelSmall.copy(fontSize = 9.sp),
-                                        color = if (isActive) NeonCyan else DimSteel
+                                        color = if (isActive) NeonCyan else DimSteel,
+                                        modifier = Modifier
+                                            .clip(CutCornerShape(3.dp))
+                                            .clickable {
+                                                haptics.tick()
+                                                onSeekTo((line.timeMs - lyricsOffsetMs).coerceAtLeast(0L))
+                                            }
+                                            .padding(horizontal = 2.dp, vertical = 1.dp)
                                     )
                                 }
                                 Text(
@@ -548,9 +580,18 @@ fun LyricsTerminalSheet(
                                         fontWeight = if (isActive || isSelectedForCard) FontWeight.Bold else FontWeight.Normal,
                                         lineHeight = 20.sp
                                     ),
-                                    color = textColor,
+                                    color = if (isRecentlyCopied) SignalGreen else textColor,
                                     modifier = Modifier.weight(1f)
                                 )
+                                if (isRecentlyCopied) {
+                                    Text(
+                                        text = stringResource(R.string.lyrics_copied_toast),
+                                        style = MaterialTheme.typography.labelSmall.copy(fontSize = 8.5.sp),
+                                        color = SignalGreen,
+                                        maxLines = 1,
+                                        softWrap = false
+                                    )
+                                }
                             }
                         }
                     }

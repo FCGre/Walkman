@@ -65,6 +65,15 @@ object WalkmanDiagnostics {
             } else {
                 events.forEach { appendLine(it) }
             }
+            val lifecycle = ServiceLifecycleLog.snapshot()
+            appendLine("----------------------------------------------------")
+            appendLine("SERVICE LIFECYCLE LOG (${lifecycle.size}):")
+            appendLine("----------------------------------------------------")
+            if (lifecycle.isEmpty()) {
+                appendLine("(No service lifecycle transitions recorded)")
+            } else {
+                lifecycle.forEach { appendLine(it) }
+            }
             appendLine("====================================================")
             appendLine("Package: ${context.packageName}")
         }

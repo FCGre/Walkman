@@ -33,6 +33,7 @@ import org.robolectric.annotation.Config
 @Config(sdk = [36])
 class StartupCrashTest {
 
+    @Suppress("DEPRECATION")
     @get:Rule
     val composeRule = createComposeRule()
 

@@ -196,7 +196,7 @@ class WalkmanLibraryRepository(
     }
 
     suspend fun saveCachedTracks(tracks: List<AudioTrack>) {
-        runCatching {
+        try {
             val entities = tracks
                 .asSequence()
                 .filter { !it.isCueChapter }
@@ -204,7 +204,7 @@ class WalkmanLibraryRepository(
                 .map { CachedTrackEntity.fromDomain(it) }
                 .toList()
             dao.replaceAllCachedTracks(entities)
-        }
+        } catch (_: Throwable) {}
     }
 
     /**
@@ -212,7 +212,7 @@ class WalkmanLibraryRepository(
      * and upserting only added or modified track rows.
      */
     suspend fun syncCachedTracksDelta(tracks: List<AudioTrack>) {
-        runCatching {
+        try {
             val desired = tracks
                 .asSequence()
                 .filter { !it.isCueChapter }
@@ -234,14 +234,14 @@ class WalkmanLibraryRepository(
                     dao.upsertCachedTracks(chunk)
                 }
             }
-        }
+        } catch (_: Throwable) {}
     }
 
     suspend fun patchCachedTrack(track: AudioTrack) {
         if (track.isCueChapter) return
-        runCatching {
+        try {
             dao.upsertCachedTrack(CachedTrackEntity.fromDomain(track))
-        }
+        } catch (_: Throwable) {}
     }
 
     suspend fun searchCachedTracksFts(query: String): List<AudioTrack> {
@@ -258,15 +258,19 @@ class WalkmanLibraryRepository(
 
     suspend fun deleteCachedTracksByIds(trackIds: List<String>) {
         if (trackIds.isEmpty()) return
-        runCatching {
+        try {
             trackIds.chunked(200).forEach { chunk ->
                 dao.deleteCachedTracksByIds(chunk)
             }
+        } catch (_: Throwable) {
         }
     }
 
     suspend fun clearCachedTracks() {
-        runCatching { dao.clearCachedTracks() }
+        try {
+            dao.clearCachedTracks()
+        } catch (_: Throwable) {
+        }
     }
 
     suspend fun restoreFromBackup(payload: WalkmanBackupPayload) {

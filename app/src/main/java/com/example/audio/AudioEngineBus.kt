@@ -167,6 +167,29 @@ object AudioEngineBus {
         _ambientCoverColor.value = color
     }
 
+    private val _abRawCompareActive = MutableStateFlow(false)
+    val abRawCompareActive: StateFlow<Boolean> = _abRawCompareActive.asStateFlow()
+
+    @Volatile
+    var abRawCompareSnapshot: Boolean = false
+        private set
+
+    fun setAbRawCompareActive(active: Boolean) {
+        abRawCompareSnapshot = active
+        _abRawCompareActive.value = active
+    }
+
+    private val _dspClipActive = MutableStateFlow(false)
+    val dspClipActive: StateFlow<Boolean> = _dspClipActive.asStateFlow()
+
+    fun publishDspClip(clipping: Boolean) {
+        if (_dspClipActive.value != clipping) {
+            _dspClipActive.value = clipping
+        }
+    }
+
+    val albumReplayGainMap = java.util.concurrent.ConcurrentHashMap<String, Float>()
+
     /**
      * Authoritative Walkman fixed-shuffle flag read by CyberPlaybackService notification controls
      * while Media3's native shuffleModeEnabled stays false (preventing random reshuffles).

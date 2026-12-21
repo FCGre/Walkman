@@ -418,4 +418,18 @@
     <string name="vault_swipe_play_next">PLAY NEXT</string>
     <string name="cd_selected">Selected</string>
     <string name="cd_not_selected">Not selected</string>
+    <string name="lyrics_copied_toast">LYRIC COPIED</string>
+    <string name="lyrics_tap_copy_hint">TAP LINE TO COPY • TAP TIME TO SEEK</string>
+    <string name="dsp_ab_compare">A/B RAW</string>
+    <string name="dsp_ab_compare_sub">Loudness-matched instant bypass comparison</string>
+    <string name="dsp_clip_badge">CLIP</string>
+    <string name="dsp_lufs_label">LUFS</string>
+    <string name="undo_action">UNDO</string>
+    <string name="undo_removed_queue">Removed from queue</string>
+    <string name="undo_moved_next">Moved to play next</string>
+    <string name="details_waveform_title">WAVEFORM &amp; DYNAMICS</string>
+    <string name="details_crest_factor">Crest Factor (DR est.)</string>
+    <string name="details_album_gain">Album ReplayGain</string>
+    <string name="details_live_lufs">Live Output LUFS</string>
+    <string name="deck_gesture_hint">SWIPE UP: LYRICS • DOWN: DETAILS</string>
 </resources>

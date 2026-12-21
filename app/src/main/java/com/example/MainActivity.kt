@@ -1629,6 +1629,9 @@ private fun NeoTabContent(
                 onToggleShuffle = viewModel::toggleShuffle,
                 onReshuffleQueue = viewModel::reshuffleQueue,
                 onCycleRepeat = viewModel::cycleRepeatMode,
+                undoRemovedTitle = uiState.undoRemovedQueueTitle,
+                onUndoRemove = viewModel::undoRemoveFromQueue,
+                onDismissUndo = viewModel::dismissUndoRemoveFromQueue,
                 modifier = Modifier.padding(bottom = nonDeckBottomPad)
             )
         }

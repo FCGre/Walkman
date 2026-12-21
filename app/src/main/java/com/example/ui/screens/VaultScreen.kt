@@ -14,6 +14,8 @@ import androidx.compose.foundation.gestures.draggable
 import androidx.compose.foundation.gestures.rememberDraggableState
 import androidx.compose.foundation.layout.offset
 import androidx.compose.ui.unit.IntOffset
+import androidx.compose.ui.unit.LayoutDirection
+import androidx.compose.ui.platform.LocalLayoutDirection
 import kotlin.math.roundToInt
 import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.horizontalScroll
@@ -1776,6 +1778,14 @@ fun VaultScreen(
                         onOpenTrackDetails(track)
                         actionMenuTrack = null
                     }
+                    TrackActionRow(
+                        icon = WalkmanIcons.Info,
+                        label = stringResource(R.string.vault_action_details),
+                        accent = NeonCyan
+                    ) {
+                        onOpenTrackDetails(track)
+                        actionMenuTrack = null
+                    }
                     if (track.id.startsWith("local_")) {
                         TrackActionRow(
                             icon = WalkmanIcons.Close,
@@ -2158,13 +2168,17 @@ private fun VaultTrackCard(
     val swipeThresholdPx = 148f
     var thresholdCrossed by remember(track.id) { mutableStateOf(false) }
 
+    val isRtl = LocalLayoutDirection.current == LayoutDirection.Rtl
+    val swipeDir = if (isRtl) -1f else 1f
+    val progressPx = offsetX.value * swipeDir
+
     Box(
         modifier = modifier
             .fillMaxWidth()
             .clip(cyberCutShape(9.dp))
     ) {
-        if (onSwipePlayNext != null && offsetX.value > 2f) {
-            val ready = offsetX.value >= swipeThresholdPx
+        if (onSwipePlayNext != null && progressPx > 2f) {
+            val ready = progressPx >= swipeThresholdPx
             Row(
                 modifier = Modifier
                     .matchParentSize()
@@ -2176,7 +2190,7 @@ private fun VaultTrackCard(
                     )
                     .padding(horizontal = 14.dp),
                 verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(6.dp)
+                horizontalArrangement = Arrangement.spacedBy(6.dp, Alignment.Start)
             ) {
                 Icon(
                     imageVector = WalkmanIcons.QueueMusic,
@@ -2202,17 +2216,18 @@ private fun VaultTrackCard(
                     orientation = Orientation.Horizontal,
                     enabled = onSwipePlayNext != null && !multiSelectMode,
                     state = rememberDraggableState { delta ->
-                        val next = (offsetX.value + delta).coerceIn(0f, swipeThresholdPx + 56f)
-                        if (next >= swipeThresholdPx && !thresholdCrossed) {
+                        val nextProgress = (progressPx + delta * swipeDir).coerceIn(0f, swipeThresholdPx + 56f)
+                        val nextOffset = nextProgress * swipeDir
+                        if (nextProgress >= swipeThresholdPx && !thresholdCrossed) {
                             thresholdCrossed = true
                             haptics.click()
-                        } else if (next < swipeThresholdPx && thresholdCrossed) {
+                        } else if (nextProgress < swipeThresholdPx && thresholdCrossed) {
                             thresholdCrossed = false
                         }
-                        scope.launch { offsetX.snapTo(next) }
+                        scope.launch { offsetX.snapTo(nextOffset) }
                     },
                     onDragStopped = {
-                        val trigger = offsetX.value >= swipeThresholdPx
+                        val trigger = (offsetX.value * swipeDir) >= swipeThresholdPx
                         thresholdCrossed = false
                         if (trigger && onSwipePlayNext != null) {
                             haptics.transportSnap()

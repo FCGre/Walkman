@@ -867,11 +867,19 @@ private fun DspLiveSignalCard(
     val dolbyState by AudioEngineBus.dolbySpatialState.collectAsStateWithLifecycle()
     val btBattery by AudioEngineBus.bluetoothBatteryPercent.collectAsStateWithLifecycle()
     val momentaryLufs by AudioEngineBus.momentaryLufs.collectAsStateWithLifecycle()
+    val abRawActive by AudioEngineBus.abRawCompareActive.collectAsStateWithLifecycle()
+    val clipActive by AudioEngineBus.dspClipActive.collectAsStateWithLifecycle()
+    val haptics = rememberCyberHaptics()
     CyberPanel(
         modifier = Modifier.fillMaxWidth(),
-        borderColor = if (pureDirectBypass) NeonCyan else SteelBorder,
-        glowAccent = if (pureDirectBypass) NeonCyan else null,
-        pulseBorder = isPlaying && pureDirectBypass
+        borderColor = when {
+            clipActive -> KatanaCrimson
+            abRawActive -> CyberYellow
+            pureDirectBypass -> NeonCyan
+            else -> SteelBorder
+        },
+        glowAccent = if (clipActive) KatanaCrimson else if (pureDirectBypass) NeonCyan else null,
+        pulseBorder = isPlaying && (pureDirectBypass || clipActive)
     ) {
         Column(
             modifier = Modifier.padding(12.dp),
@@ -879,7 +887,7 @@ private fun DspLiveSignalCard(
         ) {
             AnimatedSignalFlowBanner(
                 codecLabel = telemetry.activeCodec,
-                pureDirectBypass = pureDirectBypass,
+                pureDirectBypass = pureDirectBypass || abRawActive,
                 isPlaying = isPlaying
             )
             Row(
@@ -892,10 +900,41 @@ private fun DspLiveSignalCard(
                     verticalAlignment = Alignment.CenterVertically
                 ) {
                     CyberBadge(
-                        label = String.format(Locale.US, "%.1f LUFS", momentaryLufs),
+                        label = String.format(Locale.US, "%.1f %s", momentaryLufs, stringResource(R.string.dsp_lufs_label)),
                         accentColor = if (momentaryLufs > -9f) KatanaCrimson else CyberYellow,
                         filled = false
                     )
+                    if (clipActive) {
+                        CyberBadge(
+                            label = stringResource(R.string.dsp_clip_badge),
+                            accentColor = KatanaCrimson,
+                            filled = true
+                        )
+                    }
+                    if (!pureDirectBypass) {
+                        val abColor = if (abRawActive) CyberYellow else NeonCyan
+                        Box(
+                            modifier = Modifier
+                                .clip(CutCornerShape(4.dp))
+                                .background(if (abRawActive) abColor else abColor.copy(alpha = 0.14f))
+                                .border(1.dp, abColor, CutCornerShape(4.dp))
+                                .clickable {
+                                    haptics.click()
+                                    AudioEngineBus.setAbRawCompareActive(!abRawActive)
+                                }
+                                .padding(horizontal = 7.dp, vertical = 2.dp)
+                                .testTag("dsp_ab_compare_button"),
+                            contentAlignment = Alignment.Center
+                        ) {
+                            Text(
+                                text = stringResource(R.string.dsp_ab_compare),
+                                style = MaterialTheme.typography.labelSmall.copy(fontSize = 8.5.sp),
+                                color = if (abRawActive) VoidBlack else abColor,
+                                maxLines = 1,
+                                softWrap = false
+                            )
+                        }
+                    }
                     if (btBattery != null) {
                         val batColor = when {
                             btBattery!! <= 20 -> KatanaCrimson

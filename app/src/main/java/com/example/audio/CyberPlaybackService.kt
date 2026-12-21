@@ -268,6 +268,7 @@ class CyberPlaybackService : MediaSessionService() {
             override fun onPlayerError(error: PlaybackException) {
                 Log.e(TAG, "Playback error [${error.errorCodeName}]: ${error.message}", error)
                 com.example.util.WalkmanDiagnostics.log("PLAYER_ERR", "${error.errorCodeName}: ${error.message}")
+                com.example.util.ServiceLifecycleLog.record("PLAYER_ERR", "${error.errorCodeName}: ${error.message.orEmpty()}")
                 AudioEngineBus.publishCodecInfo(codecLabel = "ERR")
                 consecutiveErrors++
                 if (consecutiveErrors <= 3 && player.hasNextMediaItem()) {

@@ -158,8 +158,15 @@ class CyberDspAudioProcessor(
     private val sideHighShelf = BiquadFilter()
     private var lastConfiguredSideShelfDb = 0f
 
-    // Momentary LUFS estimator (ITU-R BS.1770 approximate energy meter)
+    // Dual-stage ITU-R BS.1770 K-Weighting filters & 4x Hermite cubic true-peak detectors
+    private val kWeightL = KWeightingFilter(48_000)
+    private val kWeightR = KWeightingFilter(48_000)
+    private val truePeakL = HermiteTruePeakDetector()
+    private val truePeakR = HermiteTruePeakDetector()
     private var smoothedLufs = -60f
+    private var abMatchGain = 1.0f
+    private var lastDspGainEstimate = 1.0f
+    private var lastKWeightSr = 48_000
 
     private val fft = RealTimeFft(fftSize = 2048, bandCount = 32)
     private val fftRingL = FloatArray(2048)
@@ -396,7 +403,8 @@ class CyberDspAudioProcessor(
         if (outFrames <= 0) return
 
         // Stage 3: 32-bit Float / 64-bit Double DSP processing + 3ms Look-Ahead True-Peak Limiter
-        val bypass = config.pureDirectBypass
+        val abRaw = AudioEngineBus.abRawCompareSnapshot
+        val bypass = config.pureDirectBypass || abRaw
         val eqOn = !bypass && config.eqEnabled && activeBandCount > 0
         val paraOn = !bypass && config.parametricEnabled && activeParaCount > 0
         val targetPreamp = if (bypass) 1f else 10.0.pow(config.preampDb / 20.0).toFloat()
@@ -454,6 +462,10 @@ class CyberDspAudioProcessor(
             10.0.pow(totalGuardDb / 20.0).toFloat()
         } else 1.0f
         val combinedProtectionHeadroom = lossyIspHeadroom * oemAndBtHeadroom
+        if (!abRaw && !config.pureDirectBypass) {
+            lastDspGainEstimate = (targetPreamp * targetRgLinear * combinedProtectionHeadroom).coerceIn(0.35f, 1.0f)
+        }
+        val targetAbMatch = if (abRaw) lastDspGainEstimate else 1.0f
         val lpAlpha = (4398.0 / (outputSampleRate + 4398.0)).toFloat().coerceIn(0.02f, 0.35f)
         val rampStep = 0.008f
         val rgRampStep = 0.0008f
@@ -467,6 +479,7 @@ class CyberDspAudioProcessor(
         var sumSqL = 0f
         var sumSqR = 0f
         var sumProdLR = 0f
+        var kSumSq = 0.0
         var peakL = 0f
         var peakR = 0f
 
@@ -515,6 +528,7 @@ class CyberDspAudioProcessor(
             currentFineVolume += (targetFineVol - currentFineVolume) * rampStep
             currentSleepFade += (targetSleepFade - currentSleepFade) * 0.004f
             currentCrossfade += (targetCrossfade - currentCrossfade) * 0.006f
+            abMatchGain += (targetAbMatch - abMatchGain) * 0.008f
 
             var l = workL[i]
             var r = workR[i]
@@ -638,15 +652,9 @@ class CyberDspAudioProcessor(
                 }
 
                 if (limiter) {
-                    // 3ms Stereo-Linked Look-Ahead True-Peak Limiter (4x inter-sample peak detection)
-                    val pL1 = abs(prevLimiterInL * 0.75f + l * 0.25f)
-                    val pL2 = abs((prevLimiterInL + l) * 0.5f)
-                    val pL3 = abs(prevLimiterInL * 0.25f + l * 0.75f)
-                    val pR1 = abs(prevLimiterInR * 0.75f + r * 0.25f)
-                    val pR2 = abs((prevLimiterInR + r) * 0.5f)
-                    val pR3 = abs(prevLimiterInR * 0.25f + r * 0.75f)
-                    val ispL = max(max(abs(l), pL2), max(pL1, pL3))
-                    val ispR = max(max(abs(r), pR2), max(pR1, pR3))
+                    // 3ms Stereo-Linked Look-Ahead True-Peak Limiter (4x Hermite cubic inter-sample peak detection)
+                    val ispL = truePeakL.pushAndPeak(l)
+                    val ispR = truePeakR.pushAndPeak(r)
                     val truePeak = max(ispL, ispR)
                     prevLimiterInL = l
                     prevLimiterInR = r
@@ -712,7 +720,8 @@ class CyberDspAudioProcessor(
                 1f
             }
 
-            val masterEnv = currentSleepFade * currentCrossfade * currentFineVolume * fadeGain
+            val masterEnv = currentSleepFade * currentCrossfade * currentFineVolume * fadeGain *
+                (if (abRaw || abMatchGain < 0.9995f) abMatchGain else 1f)
             if (masterEnv < 0.9995f) {
                 l = sanitize(l * masterEnv)
                 r = sanitize(r * masterEnv)
@@ -729,6 +738,9 @@ class CyberDspAudioProcessor(
                 sumSqL += l * l
                 sumSqR += r * r
                 sumProdLR += l * r
+                val kwL = kWeightL.process(l)
+                val kwR = kWeightR.process(r)
+                kSumSq += (kwL * kwL + kwR * kwR).toDouble()
 
                 fftRingL[fftWriteIndex] = l
                 fftRingR[fftWriteIndex] = r
@@ -753,7 +765,9 @@ class CyberDspAudioProcessor(
             encoding == C.ENCODING_PCM_16BIT &&
             currentSleepFade >= 0.9995f &&
             currentCrossfade >= 0.9995f &&
-            currentFineVolume >= 0.9995f
+            currentFineVolume >= 0.9995f &&
+            !abRaw &&
+            abMatchGain >= 0.9995f
 
         if (outputFloat) {
             for (i in 0 until outFrames) {
@@ -783,8 +797,8 @@ class CyberDspAudioProcessor(
         }
 
         if (telemetryOn) {
-            val meanStereoSq = (0.5f * (sumSqL + sumSqR) / outFrames.coerceAtLeast(1)).coerceAtLeast(1e-9f)
-            val instLufs = (-0.691 + 10.0 * log10(meanStereoSq.toDouble())).toFloat().coerceIn(-60f, 0f)
+            val kMeanSq = (kSumSq / outFrames.coerceAtLeast(1)).coerceAtLeast(1e-10)
+            val instLufs = KWeightingFilter.meanSquareToLufs(kMeanSq).coerceIn(-60f, 0f)
             smoothedLufs = smoothedLufs * 0.80f + instLufs * 0.20f
             AudioEngineBus.publishMomentaryLufs(smoothedLufs)
 
@@ -1056,6 +1070,7 @@ class CyberDspAudioProcessor(
 
             val clipL = peakL >= 0.985f
             val clipR = peakR >= 0.985f
+            AudioEngineBus.publishDspClip(clipL || clipR)
 
             // Immediate zero-allocation live feed for 60-120fps VSync Canvas visualizers
             AudioEngineBus.publishLiveFast(
@@ -1350,6 +1365,11 @@ class CyberDspAudioProcessor(
             maxParaBoostDb = peakParaBoost
         }
 
+        if (force || outputSampleRate != lastKWeightSr) {
+            lastKWeightSr = outputSampleRate
+            kWeightL.configure(outputSampleRate)
+            kWeightR.configure(outputSampleRate)
+        }
         val sideGainDb = config.sideHighShelfDb.coerceIn(-6f, 6f)
         if (force || abs(sideGainDb - lastConfiguredSideShelfDb) > 0.01f) {
             lastConfiguredSideShelfDb = sideGainDb
@@ -1407,7 +1427,14 @@ class CyberDspAudioProcessor(
         exciterLpL = 0f
         exciterLpR = 0f
         sideHighShelf.reset()
+        kWeightL.reset()
+        kWeightR.reset()
+        truePeakL.reset()
+        truePeakR.reset()
         smoothedLufs = -60f
+        abMatchGain = 1.0f
+        lastDspGainEstimate = 1.0f
+        AudioEngineBus.publishDspClip(false)
         limiterGain = 1f
         drcEnvSq = 0.0005f
         drcGain = 1f
