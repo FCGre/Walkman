@@ -68,6 +68,7 @@ import com.example.ui.components.CyberPanel
 import com.example.ui.components.CyberTacticalButton
 import com.example.ui.components.DspParametricAutoEqCard
 import com.example.ui.components.DspStereoCalibrationCard
+import com.example.ui.components.DspTonePrecisionCard
 import com.example.ui.components.DualStereoVuBar
 import com.example.ui.components.EqResponseCurveCanvas
 import com.example.ui.components.WalkmanSlider
@@ -116,6 +117,9 @@ fun DspConsoleScreen(
     onCrossfeedChange: (Float) -> Unit,
     onToggleLimiter: () -> Unit,
     onToggleNightModeDrc: () -> Unit = {},
+    onSelectReplayGainMode: (com.example.model.ReplayGainMode) -> Unit = {},
+    onToggleLoudnessContour: () -> Unit = {},
+    onDeEsserChange: (Float) -> Unit = {},
     onOpenSpeedPicker: () -> Unit,
     onResetSpeed: () -> Unit,
     onSpeedChange: (Float) -> Unit,
@@ -493,6 +497,14 @@ fun DspConsoleScreen(
                 dspConfig = dspConfig,
                 onBalanceChange = onChannelBalanceChange,
                 onToggleMonoDownmix = onToggleMonoDownmix
+            )
+
+            // ReplayGain Mode (TRACK / ALBUM / AUTO), Loudness Contour & De-Esser
+            DspTonePrecisionCard(
+                dspConfig = dspConfig,
+                onSelectReplayGainMode = onSelectReplayGainMode,
+                onToggleLoudnessContour = onToggleLoudnessContour,
+                onDeEsserChange = onDeEsserChange
             )
 
             // Analog Stage & Spatial Field Panel

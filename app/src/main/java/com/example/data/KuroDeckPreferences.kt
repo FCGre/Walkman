@@ -109,6 +109,9 @@ class KuroDeckPreferences(context: Context) {
         val SOFT_LIMITER = booleanPreferencesKey("dsp_soft_limiter")
         val REPLAY_GAIN_ENABLED = booleanPreferencesKey("dsp_replay_gain_enabled")
         val REPLAY_GAIN_TARGET_DB = floatPreferencesKey("dsp_replay_gain_target_db")
+        val REPLAY_GAIN_MODE = stringPreferencesKey("dsp_replay_gain_mode")
+        val LOUDNESS_CONTOUR_ENABLED = booleanPreferencesKey("dsp_loudness_contour_enabled")
+        val DE_ESSER_AMOUNT = floatPreferencesKey("dsp_de_esser_amount")
         val AUTO_DEVICE_PROFILES = booleanPreferencesKey("dsp_auto_device_profiles")
         val CHANNEL_BALANCE = floatPreferencesKey("dsp_channel_balance")
         val MONO_DOWNMIX = booleanPreferencesKey("dsp_mono_downmix")
@@ -210,7 +213,10 @@ class KuroDeckPreferences(context: Context) {
             parametricEnabled = prefs[Keys.PARAMETRIC_ENABLED] ?: false,
             autoEqProfileId = prefs[Keys.AUTO_EQ_PROFILE_ID] ?: "none",
             parametricBands = parametricBands,
-            nightModeDrc = prefs[Keys.NIGHT_MODE_DRC] ?: false
+            nightModeDrc = prefs[Keys.NIGHT_MODE_DRC] ?: false,
+            replayGainMode = com.example.model.ReplayGainMode.fromId(prefs[Keys.REPLAY_GAIN_MODE]),
+            loudnessContourEnabled = prefs[Keys.LOUDNESS_CONTOUR_ENABLED] ?: false,
+            deEsserAmount = (prefs[Keys.DE_ESSER_AMOUNT] ?: 0.0f).coerceIn(0f, 1f)
         )
     }
 
@@ -385,7 +391,10 @@ class KuroDeckPreferences(context: Context) {
             parametricEnabled = prefs[Keys.PARAMETRIC_ENABLED] ?: false,
             autoEqProfileId = prefs[Keys.AUTO_EQ_PROFILE_ID] ?: "none",
             parametricBands = parametricBands,
-            nightModeDrc = prefs[Keys.NIGHT_MODE_DRC] ?: false
+            nightModeDrc = prefs[Keys.NIGHT_MODE_DRC] ?: false,
+            replayGainMode = com.example.model.ReplayGainMode.fromId(prefs[Keys.REPLAY_GAIN_MODE]),
+            loudnessContourEnabled = prefs[Keys.LOUDNESS_CONTOUR_ENABLED] ?: false,
+            deEsserAmount = (prefs[Keys.DE_ESSER_AMOUNT] ?: 0.0f).coerceIn(0f, 1f)
         )
         val legacyHapticsOn = prefs[Keys.HAPTICS_ENABLED] ?: true
         val savedStrength = prefs[Keys.HAPTIC_STRENGTH]?.let { HapticStrength.fromId(it) }
@@ -467,6 +476,9 @@ class KuroDeckPreferences(context: Context) {
             prefs[Keys.PLAYBACK_SPEED] = config.playbackSpeed
             prefs[Keys.PLAYBACK_PITCH] = config.playbackPitch
             prefs[Keys.NIGHT_MODE_DRC] = config.nightModeDrc
+            prefs[Keys.REPLAY_GAIN_MODE] = config.replayGainMode.id
+            prefs[Keys.LOUDNESS_CONTOUR_ENABLED] = config.loudnessContourEnabled
+            prefs[Keys.DE_ESSER_AMOUNT] = config.deEsserAmount.coerceIn(0f, 1f)
         }
     }
 

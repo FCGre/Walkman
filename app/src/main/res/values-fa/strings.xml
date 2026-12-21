@@ -430,4 +430,23 @@
     <string name="details_album_gain">گین آلبوم (ReplayGain)</string>
     <string name="details_live_lufs">بلندی لحظه‌ای خروجی</string>
     <string name="deck_gesture_hint">سوایپ بالا: متن • پایین: جزئیات</string>
+    <string name="dsp_rg_mode_title">حالت REPLAYGAIN</string>
+    <string name="dsp_rg_track">آهنگ</string>
+    <string name="dsp_rg_album">آلبوم</string>
+    <string name="dsp_rg_auto">خودکار</string>
+    <string name="dsp_loudness_contour">جبران بلندی صدا (Loudness)</string>
+    <string name="dsp_loudness_contour_sub">تقویت پویای بیس و وضوح در ولوم‌های پایین</string>
+    <string name="dsp_de_esser">کاهش تیزی صدا (De-Esser)</string>
+    <string name="dsp_de_esser_sub">ملایم کردن فرکانس‌های تیز ۶.۵ کیلوهرتز در هدفون</string>
+    <string name="lyrics_sync_resume">همگام‌سازی</string>
+    <string name="lyrics_font_smaller">A-</string>
+    <string name="lyrics_font_larger">A+</string>
+    <string name="lyrics_contrast_high">کنتراست</string>
+    <string name="smart_pl_unplayed">پخش‌نشده‌ها</string>
+    <string name="smart_pl_top_week">پرپخش‌ترین‌های هفته</string>
+    <string name="smart_pl_hires">Hi-Res / بدون افت</string>
+    <string name="smart_pl_missing">بدون کاور یا تگ</string>
+    <string name="vault_radio_seed">شروع رادیو هوشمند</string>
+    <string name="radio_seed_banner">رادیو هوشمند //</string>
+    <string name="auto_backup_saved">بکاپ خودکار ذخیره شد</string>
 </resources>

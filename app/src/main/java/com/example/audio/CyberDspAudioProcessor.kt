@@ -168,6 +168,11 @@ class CyberDspAudioProcessor(
     private var lastDspGainEstimate = 1.0f
     private var lastKWeightSr = 48_000
 
+    private val loudnessContour = LoudnessContourStage(48_000)
+    private val deEsser = DeEsserStage(48_000)
+    private val deEsserOut = FloatArray(2)
+    private val microRamp = AnalogMicroRamp(48_000, rampMs = 80f)
+
     private val fft = RealTimeFft(fftSize = 2048, bandCount = 32)
     private val fftRingL = FloatArray(2048)
     private val fftRingR = FloatArray(2048)
@@ -421,7 +426,20 @@ class CyberDspAudioProcessor(
         val drcAttack = (1.0 - exp(-1.0 / (0.016 * outputSampleRate))).toFloat().coerceIn(0.0005f, 0.08f)
         val drcRelease = (1.0 - exp(-1.0 / (0.095 * outputSampleRate))).toFloat().coerceIn(0.0001f, 0.03f)
         val replayGainOn = !bypass && config.replayGainEnabled
-        val explicitRgDb = AudioEngineBus.activeTrackReplayGainDb
+        val explicitRgDb = ReplayGainSelector.resolveGainDb(
+            mode = config.replayGainMode,
+            trackGainDb = AudioEngineBus.activeTrackReplayGainDb,
+            albumGainDb = AudioEngineBus.activeTrackAlbumReplayGainDb,
+            isSequentialSameAlbum = AudioEngineBus.isSequentialSameAlbum
+        )
+        val loudnessContourOn = !bypass && config.loudnessContourEnabled
+        val deEsserAmt = if (bypass) 0f else config.deEsserAmount.coerceIn(0f, 1f)
+        if (!bypass && AudioEngineBus.pendingMicroRampFadeIn) {
+            AudioEngineBus.pendingMicroRampFadeIn = false
+            microRamp.triggerFadeInFromZero()
+        } else if (bypass && AudioEngineBus.pendingMicroRampFadeIn) {
+            AudioEngineBus.pendingMicroRampFadeIn = false
+        }
         val targetSleepFade = AudioEngineBus.sleepFadeGain.coerceIn(0f, 1f)
         val targetCrossfade = AudioEngineBus.crossfadeGain.coerceIn(0f, 1f)
         val scopeOn = AudioEngineBus.oscilloscopeActive
@@ -627,6 +645,18 @@ class CyberDspAudioProcessor(
                     prevWarmthInR = r
                 }
 
+                if (loudnessContourOn) {
+                    loudnessContour.updateForVolume(currentFineVolume)
+                    l = loudnessContour.processLeft(l)
+                    r = loudnessContour.processRight(r)
+                }
+
+                if (deEsserAmt > 0.005f) {
+                    deEsser.processStereo(l, r, deEsserAmt, deEsserOut)
+                    l = deEsserOut[0]
+                    r = deEsserOut[1]
+                }
+
                 if (nightDrc) {
                     // Night Mode Dynamic Range Compressor (DRC):
                     // Smoothly lifts quiet whispers (+4.5 dB max) and tames sudden loud transients (-14 dBFS, 3.2:1)
@@ -720,7 +750,8 @@ class CyberDspAudioProcessor(
                 1f
             }
 
-            val masterEnv = currentSleepFade * currentCrossfade * currentFineVolume * fadeGain *
+            val microRampGain = if (bypass) 1f else microRamp.nextGain()
+            val masterEnv = currentSleepFade * currentCrossfade * currentFineVolume * fadeGain * microRampGain *
                 (if (abRaw || abMatchGain < 0.9995f) abMatchGain else 1f)
             if (masterEnv < 0.9995f) {
                 l = sanitize(l * masterEnv)
@@ -1434,6 +1465,12 @@ class CyberDspAudioProcessor(
         smoothedLufs = -60f
         abMatchGain = 1.0f
         lastDspGainEstimate = 1.0f
+        loudnessContour.configure(outputSampleRate)
+        loudnessContour.reset()
+        deEsser.configure(outputSampleRate)
+        deEsser.reset()
+        microRamp.configure(outputSampleRate, rampMs = 80f)
+        microRamp.reset()
         AudioEngineBus.publishDspClip(false)
         limiterGain = 1f
         drcEnvSq = 0.0005f

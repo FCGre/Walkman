@@ -98,6 +98,9 @@ fun LyricsTerminalSheet(
     var selectedLineIndices by remember(track?.id, lyrics.size) { mutableStateOf<Set<Int>>(emptySet()) }
     var isRenderingCard by remember { mutableStateOf(false) }
     var copiedLyricIndex by remember { mutableStateOf<Int?>(null) }
+    var lyricFontScale by remember { androidx.compose.runtime.mutableFloatStateOf(1.0f) }
+    var highContrastMode by remember { mutableStateOf(false) }
+    var autoScrollLocked by remember(track?.id) { mutableStateOf(false) }
     val haptics = rememberCyberHaptics()
 
     LaunchedEffect(copiedLyricIndex) {
@@ -115,8 +118,14 @@ fun LyricsTerminalSheet(
     val cardMuted = MutedSteel
     val cardBorder = SteelBorder
 
-    LaunchedEffect(activeIdx, lyrics.size, cardSelectMode) {
-        if (!cardSelectMode && activeIdx >= 0 && activeIdx < lyrics.size) {
+    LaunchedEffect(listState.isScrollInProgress) {
+        if (listState.isScrollInProgress && hasSyncedTimestamps && !cardSelectMode) {
+            autoScrollLocked = true
+        }
+    }
+
+    LaunchedEffect(activeIdx, lyrics.size, cardSelectMode, autoScrollLocked) {
+        if (!cardSelectMode && !autoScrollLocked && activeIdx >= 0 && activeIdx < lyrics.size) {
             val target = (activeIdx - 2).coerceAtLeast(0)
             listState.animateScrollToItem(target)
         }
@@ -413,13 +422,57 @@ fun LyricsTerminalSheet(
             }
 
             if (lyrics.isNotEmpty() && !cardSelectMode) {
-                Text(
-                    text = stringResource(R.string.lyrics_tap_copy_hint),
-                    style = MaterialTheme.typography.labelSmall.copy(fontSize = 8.5.sp),
-                    color = DimSteel,
-                    maxLines = 1,
-                    modifier = Modifier.padding(horizontal = 4.dp)
-                )
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(horizontal = 4.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(6.dp)
+                ) {
+                    Text(
+                        text = stringResource(R.string.lyrics_tap_copy_hint),
+                        style = MaterialTheme.typography.labelSmall.copy(fontSize = 8.5.sp),
+                        color = DimSteel,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                        modifier = Modifier.weight(1f)
+                    )
+                    LyricsOffsetChip(
+                        label = stringResource(R.string.lyrics_font_smaller),
+                        onClick = {
+                            haptics.tick()
+                            lyricFontScale = (lyricFontScale - 0.1f).coerceIn(0.85f, 1.45f)
+                        },
+                        tag = "lyrics_font_smaller"
+                    )
+                    LyricsOffsetChip(
+                        label = stringResource(R.string.lyrics_font_larger),
+                        onClick = {
+                            haptics.tick()
+                            lyricFontScale = (lyricFontScale + 0.1f).coerceIn(0.85f, 1.45f)
+                        },
+                        tag = "lyrics_font_larger"
+                    )
+                    Box(
+                        modifier = Modifier
+                            .clip(CutCornerShape(4.dp))
+                            .background(if (highContrastMode) CyberYellow else PanelElevated)
+                            .border(1.dp, if (highContrastMode) BoneWhite else SteelBorder, CutCornerShape(4.dp))
+                            .clickable {
+                                haptics.tick()
+                                highContrastMode = !highContrastMode
+                            }
+                            .padding(horizontal = 7.dp, vertical = 4.dp)
+                            .testTag("lyrics_contrast_toggle"),
+                        contentAlignment = Alignment.Center
+                    ) {
+                        Text(
+                            text = stringResource(R.string.lyrics_contrast_high),
+                            style = MaterialTheme.typography.labelSmall.copy(fontSize = 9.5.sp),
+                            color = if (highContrastMode) VoidBlack else NeonCyan
+                        )
+                    }
+                }
             }
 
             // Terminal Body
@@ -505,6 +558,7 @@ fun LyricsTerminalSheet(
                                 targetValue = when {
                                     isSelectedForCard -> SignalGreen
                                     isActive -> CyberYellow
+                                    highContrastMode -> BoneWhite
                                     idx < activeIdx -> MutedSteel.copy(alpha = 0.6f)
                                     else -> BoneWhite.copy(alpha = 0.72f)
                                 },
@@ -576,9 +630,9 @@ fun LyricsTerminalSheet(
                                 Text(
                                     text = if (!cardSelectMode && isActive) ">_ ${line.text}" else line.text,
                                     style = MaterialTheme.typography.bodyMedium.copy(
-                                        fontSize = if (isActive || isSelectedForCard) 15.sp else 13.sp,
-                                        fontWeight = if (isActive || isSelectedForCard) FontWeight.Bold else FontWeight.Normal,
-                                        lineHeight = 20.sp
+                                        fontSize = ((if (isActive || isSelectedForCard) 15f else 13f) * lyricFontScale).sp,
+                                        fontWeight = if (isActive || isSelectedForCard || highContrastMode) FontWeight.Bold else FontWeight.Normal,
+                                        lineHeight = (20f * lyricFontScale).sp
                                     ),
                                     color = if (isRecentlyCopied) SignalGreen else textColor,
                                     modifier = Modifier.weight(1f)
@@ -597,6 +651,34 @@ fun LyricsTerminalSheet(
                     }
                 }
                 CrtScanlineOverlay(chronosActive = false, bassEnergy = 0.15f)
+                if (autoScrollLocked && hasSyncedTimestamps && !cardSelectMode && activeIdx in lyrics.indices) {
+                    Box(
+                        modifier = Modifier
+                            .align(Alignment.BottomEnd)
+                            .padding(12.dp)
+                            .clip(CutCornerShape(6.dp))
+                            .background(CyberYellow)
+                            .border(1.dp, BoneWhite, CutCornerShape(6.dp))
+                            .clickable {
+                                haptics.click()
+                                autoScrollLocked = false
+                                scope.launch {
+                                    listState.animateScrollToItem((activeIdx - 2).coerceAtLeast(0))
+                                }
+                            }
+                            .padding(horizontal = 14.dp, vertical = 8.dp)
+                            .testTag("lyrics_sync_button"),
+                        contentAlignment = Alignment.Center
+                    ) {
+                        Text(
+                            text = ">> ${stringResource(R.string.lyrics_sync_resume)}",
+                            style = MaterialTheme.typography.labelMedium,
+                            color = VoidBlack,
+                            maxLines = 1,
+                            softWrap = false
+                        )
+                    }
+                }
             }
         }
     }

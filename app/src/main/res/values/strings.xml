@@ -432,4 +432,23 @@
     <string name="details_album_gain">Album ReplayGain</string>
     <string name="details_live_lufs">Live Output LUFS</string>
     <string name="deck_gesture_hint">SWIPE UP: LYRICS • DOWN: DETAILS</string>
+    <string name="dsp_rg_mode_title">REPLAYGAIN MODE</string>
+    <string name="dsp_rg_track">TRACK</string>
+    <string name="dsp_rg_album">ALBUM</string>
+    <string name="dsp_rg_auto">AUTO</string>
+    <string name="dsp_loudness_contour">LOUDNESS CONTOUR</string>
+    <string name="dsp_loudness_contour_sub">Dynamic bass &amp; air compensation at low volume</string>
+    <string name="dsp_de_esser">DE-ESSER (6.5 kHz)</string>
+    <string name="dsp_de_esser_sub">Tames harsh vocal sibilance on bright earbuds</string>
+    <string name="lyrics_sync_resume">SYNC</string>
+    <string name="lyrics_font_smaller">A-</string>
+    <string name="lyrics_font_larger">A+</string>
+    <string name="lyrics_contrast_high">HC</string>
+    <string name="smart_pl_unplayed">UNPLAYED</string>
+    <string name="smart_pl_top_week">TOP WEEK</string>
+    <string name="smart_pl_hires">HI-RES</string>
+    <string name="smart_pl_missing">MISSING TAGS</string>
+    <string name="vault_radio_seed">Start Smart Radio</string>
+    <string name="radio_seed_banner">SMART RADIO //</string>
+    <string name="auto_backup_saved">AUTO-BACKUP SAVED</string>
 </resources>

@@ -1575,6 +1575,7 @@ private fun NeoTabContent(
                 onScanFolderClick = onScanFolder,
                 onOpenBatchOnlineSync = onOpenBatchOnlineSync,
                 onOpenTrackDetails = onOpenTrackDetails,
+                onStartSmartRadio = viewModel::startSmartRadioFromTrack,
                 modifier = Modifier.padding(bottom = nonDeckBottomPad)
             )
 
@@ -1604,6 +1605,9 @@ private fun NeoTabContent(
                 onCrossfeedChange = viewModel::updateCrossfeed,
                 onToggleLimiter = viewModel::toggleSoftClipLimiter,
                 onToggleNightModeDrc = viewModel::toggleNightModeDrc,
+                onSelectReplayGainMode = viewModel::updateReplayGainMode,
+                onToggleLoudnessContour = viewModel::toggleLoudnessContour,
+                onDeEsserChange = viewModel::updateDeEsserAmount,
                 onOpenSpeedPicker = onOpenSpeedPicker,
                 onResetSpeed = viewModel::resetPlaybackSpeed,
                 onSpeedChange = viewModel::updateSpeed,

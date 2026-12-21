@@ -69,6 +69,9 @@ object WalkmanBackupManager {
             put("parametricEnabled", d.parametricEnabled)
             put("autoEqProfileId", d.autoEqProfileId)
             put("nightModeDrc", d.nightModeDrc)
+            put("replayGainMode", d.replayGainMode.id)
+            put("loudnessContourEnabled", d.loudnessContourEnabled)
+            put("deEsserAmount", d.deEsserAmount.toDouble())
             put("parametricBands", JSONArray().apply {
                 d.parametricBands.forEach { b ->
                     put(JSONObject().apply {
@@ -211,7 +214,10 @@ object WalkmanBackupManager {
             parametricEnabled = dspObj.optBoolean("parametricEnabled", false),
             autoEqProfileId = dspObj.optString("autoEqProfileId", "none"),
             parametricBands = paraBands,
-            nightModeDrc = dspObj.optBoolean("nightModeDrc", false)
+            nightModeDrc = dspObj.optBoolean("nightModeDrc", false),
+            replayGainMode = com.example.model.ReplayGainMode.fromId(dspObj.optString("replayGainMode", "auto")),
+            loudnessContourEnabled = dspObj.optBoolean("loudnessContourEnabled", false),
+            deEsserAmount = dspObj.optDouble("deEsserAmount", 0.0).toFloat().coerceIn(0f, 1f)
         )
 
         val setObj = root.optJSONObject("settings") ?: JSONObject()

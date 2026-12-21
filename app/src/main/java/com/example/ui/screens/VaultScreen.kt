@@ -136,6 +136,7 @@ fun VaultScreen(
     onAttachLrcForTrack: (AudioTrack) -> Unit,
     onEditTrackTags: (AudioTrack) -> Unit = {},
     onOpenTrackDetails: (AudioTrack) -> Unit = {},
+    onStartSmartRadio: (AudioTrack) -> Unit = {},
     onOpenStats: () -> Unit = {},
     onRequestStorageOrRescan: () -> Unit,
     onImportFilesClick: () -> Unit,
@@ -146,6 +147,7 @@ fun VaultScreen(
     var searchExpanded by androidx.compose.runtime.saveable.rememberSaveable { mutableStateOf(false) }
     var showVaultActionsMenu by remember { mutableStateOf(false) }
     var activeFilter by androidx.compose.runtime.saveable.rememberSaveable { mutableStateOf(VaultFilter.ALL) }
+    var activeSmartKind by remember { mutableStateOf<com.example.data.SmartPlaylistKind?>(null) }
     var activeSort by androidx.compose.runtime.saveable.rememberSaveable { mutableStateOf(VaultSort.RECENT) }
     var browseMode by androidx.compose.runtime.saveable.rememberSaveable { mutableStateOf(VaultBrowseMode.TRACKS) }
     var selectedGroupKey by androidx.compose.runtime.saveable.rememberSaveable { mutableStateOf<String?>(null) }
@@ -206,6 +208,17 @@ fun VaultScreen(
                 VaultQueryEngine.filterAndSortTracks(ftsPool, searchQuery, activeFilter, activeSort)
             }
         }
+    }
+
+    val smartCounts = remember(tracks, playStats) {
+        com.example.data.SmartPlaylistKind.entries.associateWith { kind ->
+            com.example.data.SmartPlaylistEngine.filter(kind, tracks, playStats).size
+        }
+    }
+    val displayedTracks = remember(filteredTracks, activeSmartKind, playStats) {
+        val kind = activeSmartKind
+        if (kind == null) filteredTracks
+        else com.example.data.SmartPlaylistEngine.filter(kind, filteredTracks, playStats)
     }
 
     val groups by produceState(
@@ -691,6 +704,12 @@ fun VaultScreen(
                     )
                 }
 
+                com.example.ui.components.VaultSmartPlaylistsStrip(
+                    counts = smartCounts,
+                    activeSmartKind = activeSmartKind,
+                    onSelectKind = { activeSmartKind = it }
+                )
+
                 // Multi-Select Tactical Batch Action Toolbar
                 AnimatedVisibility(visible = multiSelectMode) {
                     val selCount = selectedTrackIds.size
@@ -786,7 +805,7 @@ fun VaultScreen(
                         onScanFolder = onScanFolderClick,
                         onImportFiles = onImportFilesClick
                     )
-                } else if (filteredTracks.isEmpty()) {
+                } else if (displayedTracks.isEmpty()) {
                     VaultEmptyState(hasStoragePermission = hasStoragePermission)
                 } else {
                     val trackListState = rememberLazyListState()
@@ -797,13 +816,13 @@ fun VaultScreen(
                             state = trackListState,
                             modifier = Modifier.fillMaxSize(),
                             contentPadding = PaddingValues(
-                                end = if (filteredTracks.size >= 20) 20.dp else 0.dp,
+                                end = if (displayedTracks.size >= 20) 20.dp else 0.dp,
                                 bottom = 10.dp
                             ),
                             verticalArrangement = Arrangement.spacedBy(8.dp)
                         ) {
                             items(
-                                items = filteredTracks,
+                                items = displayedTracks,
                                 key = { it.id },
                                 contentType = { "track_row" }
                             ) { track ->
@@ -839,9 +858,9 @@ fun VaultScreen(
                         }
                         }
                         VaultFastScroller(
-                            itemCount = filteredTracks.size,
+                            itemCount = displayedTracks.size,
                             labelAtIndex = { idx ->
-                                filteredTracks.getOrNull(idx)?.title.orEmpty()
+                                displayedTracks.getOrNull(idx)?.title.orEmpty()
                             },
                             onJumpToIndex = { idx ->
                                 fastScrollScope.launch {
@@ -1744,6 +1763,14 @@ fun VaultScreen(
                         accent = NeonCyan
                     ) {
                         onAddToQueue(track)
+                        actionMenuTrack = null
+                    }
+                    TrackActionRow(
+                        icon = WalkmanIcons.Shuffle,
+                        label = stringResource(R.string.vault_radio_seed),
+                        accent = CyberYellow
+                    ) {
+                        onStartSmartRadio(track)
                         actionMenuTrack = null
                     }
                     TrackActionRow(

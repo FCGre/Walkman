@@ -55,6 +55,12 @@ object AudioEngineBus {
     var activeTrackReplayGainDb: Float? = null
 
     @Volatile
+    var activeTrackAlbumReplayGainDb: Float? = null
+
+    @Volatile
+    var isSequentialSameAlbum: Boolean = false
+
+    @Volatile
     var activeTrackIsLossy: Boolean = false
 
     @Volatile
@@ -62,6 +68,13 @@ object AudioEngineBus {
 
     @Volatile
     var crossfadeGain: Float = 1.0f
+
+    @Volatile
+    var pendingMicroRampFadeIn: Boolean = false
+
+    fun requestMicroRampFadeIn() {
+        pendingMicroRampFadeIn = true
+    }
 
     @Volatile
     var hapticsEnabled: Boolean = true

@@ -410,7 +410,8 @@ fun QueueScreen(
                                 IconButton(
                                     onClick = { onEditTrackTags(track) },
                                     modifier = Modifier
-                                        .size(30.dp)
+                                        .minimumInteractiveComponentSize()
+                                        .size(36.dp)
                                         .testTag("queue_edit_tags_$index")
                                 ) {
                                     Icon(
@@ -424,7 +425,8 @@ fun QueueScreen(
                                     onClick = { onMoveQueueItem(index, index - 1) },
                                     enabled = index > 0,
                                     modifier = Modifier
-                                        .size(30.dp)
+                                        .minimumInteractiveComponentSize()
+                                        .size(36.dp)
                                         .testTag("queue_up_$index")
                                 ) {
                                     Icon(
@@ -438,7 +440,8 @@ fun QueueScreen(
                                     onClick = { onMoveQueueItem(index, index + 1) },
                                     enabled = index < queue.lastIndex,
                                     modifier = Modifier
-                                        .size(30.dp)
+                                        .minimumInteractiveComponentSize()
+                                        .size(36.dp)
                                         .testTag("queue_down_$index")
                                 ) {
                                     Icon(
@@ -452,7 +455,8 @@ fun QueueScreen(
                                     onClick = { onRemoveFromQueue(index) },
                                     enabled = queue.size > 1,
                                     modifier = Modifier
-                                        .size(30.dp)
+                                        .minimumInteractiveComponentSize()
+                                        .size(36.dp)
                                         .testTag("queue_remove_$index")
                                 ) {
                                     Icon(

@@ -106,6 +106,7 @@ class CyberPlaybackService : MediaSessionService() {
     private var mediaSession: MediaSession? = null
     private var exoPlayer: ExoPlayer? = null
     private var dspProcessor: CyberDspAudioProcessor? = null
+    private var dualCrossfadeController: DualCrossfadeController? = null
     private var dolbySpatialManager: DolbySpatialManager? = null
     private var audioDeviceCallback: AudioDeviceCallback? = null
     private val serviceExceptionHandler = CoroutineExceptionHandler { _, err ->
@@ -144,6 +145,7 @@ class CyberPlaybackService : MediaSessionService() {
             "AudioSink init: oem=${hw.oemFamily.badgeLabel}, float32=$preferFloat, nativeRate=${nativeSampleRateHz}Hz, pcmBuf=${hw.pcmMinBufferUs / 1000}..${hw.pcmMaxBufferUs / 1000}ms, usbRates=${usbDacRates.joinToString(",")}, block=$preferredDspBlockFrames"
         )
 
+        @Suppress("DEPRECATION")
         val bufferSizeProvider = DefaultAudioTrackBufferSizeProvider.Builder()
             .setMinPcmBufferDurationUs(hw.pcmMinBufferUs) // OEM-calibrated floor (Samsung 160ms, Xiaomi 180ms, Generic 140ms)
             .setMaxPcmBufferDurationUs(hw.pcmMaxBufferUs) // OEM headroom for Hi-Res FLAC & Bluetooth TWS
@@ -163,6 +165,7 @@ class CyberPlaybackService : MediaSessionService() {
                 // WalkmanAudioProcessorChain runs CyberDspAudioProcessor LAST so it processes
                 // 100% of streams in 32-bit Float / 64-bit Double internally and cleanly controls
                 // the final AudioTrack PCM format.
+                @Suppress("DEPRECATION")
                 return DefaultAudioSink.Builder(context)
                     .setEnableFloatOutput(false)
                     .setEnableAudioTrackPlaybackParams(enableAudioTrackPlaybackParams)
@@ -223,13 +226,22 @@ class CyberPlaybackService : MediaSessionService() {
             }
 
             override fun onIsPlayingChanged(isPlaying: Boolean) {
-                if (!isPlaying) {
+                com.example.util.ServiceLifecycleLog.record(if (isPlaying) "PLAY" else "PAUSE")
+                if (isPlaying) {
+                    if (!AudioEngineBus.currentConfigSnapshot.pureDirectBypass) {
+                        AudioEngineBus.requestMicroRampFadeIn()
+                    }
+                } else {
                     AudioEngineBus.setAudioStreaming(false)
                 }
                 syncHomeWidget(player)
             }
 
             override fun onMediaItemTransition(mediaItem: MediaItem?, reason: Int) {
+                if (reason == Player.MEDIA_ITEM_TRANSITION_REASON_SEEK) {
+                    dualCrossfadeController?.onTrackTransitionManual()
+                }
+                com.example.util.ServiceLifecycleLog.record("TRACK", mediaItem?.mediaId.orEmpty())
                 syncHomeWidget(player)
             }
 
@@ -289,8 +301,19 @@ class CyberPlaybackService : MediaSessionService() {
         )
 
         exoPlayer = player
+        val xfadeCtrl = DualCrossfadeController(this, serviceScope)
+        dualCrossfadeController = xfadeCtrl
         player.skipSilenceEnabled = AudioEngineBus.currentConfigSnapshot.skipSilenceEnabled
         applyAudioOffloadPreference(player, canUseHardwareOffload(AudioEngineBus.currentConfigSnapshot))
+        serviceScope.launch {
+            while (true) {
+                val cfg = AudioEngineBus.currentConfigSnapshot
+                if (cfg.crossfadeSeconds > 0 && !cfg.pureDirectBypass && player.isPlaying) {
+                    xfadeCtrl.checkAndTriggerOverlap(player, audioAttributes, cfg.crossfadeSeconds, cfg.pureDirectBypass)
+                }
+                kotlinx.coroutines.delay(250L)
+            }
+        }
         serviceScope.launch {
             combine(
                 AudioEngineBus.dspConfig,
@@ -342,6 +365,7 @@ class CyberPlaybackService : MediaSessionService() {
                     .buildUpon()
                     .addAllCommands()
                     .build()
+                @Suppress("DEPRECATION")
                 return MediaSession.ConnectionResult.AcceptedResultBuilder(session)
                     .setAvailablePlayerCommands(playerCommands)
                     .setAvailableSessionCommands(sessionCommands)
@@ -572,6 +596,10 @@ class CyberPlaybackService : MediaSessionService() {
                         initialized = true
                         return
                     }
+                    com.example.util.ServiceLifecycleLog.record(
+                        "DEVICE_ADD",
+                        addedDevices?.joinToString(",") { it.productName?.toString().orEmpty().ifBlank { "type=${it.type}" } }.orEmpty()
+                    )
                     val headsetAdded = addedDevices?.any { dev ->
                         dev.isSink && (
                             dev.type == AudioDeviceInfo.TYPE_WIRED_HEADPHONES ||
@@ -604,6 +632,10 @@ class CyberPlaybackService : MediaSessionService() {
                     exoPlayer?.let { p ->
                         syncDolbySpatialRouting(p, AudioEngineBus.currentConfigSnapshot.pureDirectBypass)
                     }
+                    com.example.util.ServiceLifecycleLog.record(
+                        "DEVICE_REMOVE",
+                        removedDevices?.joinToString(",") { it.productName?.toString().orEmpty().ifBlank { "type=${it.type}" } }.orEmpty()
+                    )
                 }
             }
             audioDeviceCallback = callback
@@ -811,6 +843,8 @@ class CyberPlaybackService : MediaSessionService() {
     }
 
     override fun onDestroy() {
+        dualCrossfadeController?.releaseTail()
+        dualCrossfadeController = null
         serviceScope.cancel()
         dolbySpatialManager?.release()
         dolbySpatialManager = null

@@ -412,6 +412,137 @@ fun DspStereoCalibrationCard(
 }
 
 /**
+ * Audiophile Tone & Loudness Card:
+ * - ReplayGain Mode selector (TRACK / ALBUM / AUTO)
+ * - Dynamic Loudness Contour (Fletcher-Munson night-volume compensation)
+ * - De-Esser (6.5 kHz dynamic sibilance controller)
+ */
+@Composable
+fun DspTonePrecisionCard(
+    dspConfig: DspConfig,
+    onSelectReplayGainMode: (com.example.model.ReplayGainMode) -> Unit,
+    onToggleLoudnessContour: () -> Unit,
+    onDeEsserChange: (Float) -> Unit,
+    modifier: Modifier = Modifier
+) {
+    val haptics = rememberCyberHaptics()
+    val dimAlpha = if (dspConfig.pureDirectBypass) 0.45f else 1f
+    val active = !dspConfig.pureDirectBypass &&
+        (dspConfig.loudnessContourEnabled || dspConfig.deEsserAmount > 0.01f || dspConfig.replayGainEnabled)
+
+    CyberPanel(
+        modifier = modifier
+            .fillMaxWidth()
+            .alpha(dimAlpha),
+        borderColor = if (active) NeonCyan.copy(alpha = 0.65f) else SteelBorder
+    ) {
+        Column(
+            modifier = Modifier.padding(12.dp),
+            verticalArrangement = Arrangement.spacedBy(10.dp)
+        ) {
+            Text(
+                text = stringResource(R.string.dsp_rg_mode_title),
+                style = MaterialTheme.typography.titleMedium,
+                color = NeonCyan,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis
+            )
+
+            ReplayGainModeSelectorRow(
+                selectedMode = dspConfig.replayGainMode,
+                enabled = !dspConfig.pureDirectBypass,
+                onSelectMode = { mode ->
+                    haptics.tick()
+                    onSelectReplayGainMode(mode)
+                }
+            )
+
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(10.dp),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Column(modifier = Modifier.weight(1f)) {
+                    Text(
+                        text = stringResource(R.string.dsp_loudness_contour),
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = BoneWhite,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis
+                    )
+                    Text(
+                        text = stringResource(R.string.dsp_loudness_contour_sub),
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MutedSteel,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis
+                    )
+                }
+                Switch(
+                    checked = dspConfig.loudnessContourEnabled,
+                    onCheckedChange = {
+                        haptics.heavyToggle()
+                        onToggleLoudnessContour()
+                    },
+                    enabled = !dspConfig.pureDirectBypass,
+                    modifier = Modifier.testTag("dsp_loudness_contour_switch"),
+                    colors = SwitchDefaults.colors(
+                        checkedThumbColor = VoidBlack,
+                        checkedTrackColor = CyberYellow
+                    )
+                )
+            }
+
+            Column(modifier = Modifier.fillMaxWidth()) {
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Column(modifier = Modifier.weight(1f)) {
+                        Text(
+                            text = stringResource(R.string.dsp_de_esser),
+                            style = MaterialTheme.typography.bodyMedium,
+                            color = BoneWhite,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis
+                        )
+                        Text(
+                            text = stringResource(R.string.dsp_de_esser_sub),
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MutedSteel,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis
+                        )
+                    }
+                    Text(
+                        text = "${(dspConfig.deEsserAmount * 100f).roundToInt()}%",
+                        style = MaterialTheme.typography.labelMedium,
+                        color = if (dspConfig.deEsserAmount > 0.01f) CyberYellow else MutedSteel,
+                        maxLines = 1,
+                        softWrap = false
+                    )
+                }
+                WalkmanSlider(
+                    value = dspConfig.deEsserAmount,
+                    onValueChange = onDeEsserChange,
+                    valueRange = 0f..1f,
+                    enabled = !dspConfig.pureDirectBypass,
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .testTag("dsp_de_esser_slider"),
+                    colors = SliderDefaults.colors(
+                        thumbColor = NeonCyan,
+                        activeTrackColor = NeonCyan,
+                        inactiveTrackColor = SteelBorder
+                    )
+                )
+            }
+        }
+    }
+}
+
+/**
  * 5-Band Parametric EQ & AutoEQ Headphone Calibration Panel:
  * - Built-in headphone target presets (Harman IEM, Sony XM5, Galaxy Buds2 Pro, AirPods Pro 2, HD 650, DT 770, Aria)
  * - EqualizerAPO / AutoEQ `.txt` file importer

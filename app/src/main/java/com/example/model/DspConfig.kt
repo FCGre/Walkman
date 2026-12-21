@@ -3,6 +3,18 @@ package com.example.model
 import androidx.compose.runtime.Immutable
 
 @Immutable
+enum class ReplayGainMode(val id: String, val label: String) {
+    TRACK("track", "TRACK"),
+    ALBUM("album", "ALBUM"),
+    AUTO("auto", "AUTO");
+
+    companion object {
+        fun fromId(id: String?): ReplayGainMode =
+            entries.firstOrNull { it.id.equals(id, ignoreCase = true) } ?: AUTO
+    }
+}
+
+@Immutable
 data class EqPreset(
     val id: String,
     val name: String,
@@ -59,7 +71,10 @@ data class DspConfig(
     val parametricBands: List<ParametricBand> = DEFAULT_PARAMETRIC_BANDS,
     val nightModeDrc: Boolean = false,
     val subBassExciter: Float = 0.0f,        // 0.0..1.0 psychoacoustic bass harmonic exciter
-    val sideHighShelfDb: Float = 0.0f        // -6.0..+6.0 dB Mid-Side stereo air/presence EQ
+    val sideHighShelfDb: Float = 0.0f,       // -6.0..+6.0 dB Mid-Side stereo air/presence EQ
+    val replayGainMode: ReplayGainMode = ReplayGainMode.AUTO,
+    val loudnessContourEnabled: Boolean = false, // Fletcher-Munson dynamic compensation at low volume
+    val deEsserAmount: Float = 0.0f          // 0.0..1.0 dynamic 6.5 kHz sibilance controller
 ) {
     companion object {
         val EQ_FREQUENCIES_HZ = listOf(31, 62, 125, 250, 500, 1000, 2000, 4000, 8000, 16000)

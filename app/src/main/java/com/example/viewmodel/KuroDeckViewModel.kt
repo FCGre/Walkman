@@ -741,6 +741,13 @@ class KuroDeckViewModel(
     }
 
     fun resetAllSettings() {
+        safeScope.launch {
+            try {
+                val payload = buildCurrentBackupPayload()
+                com.example.data.WalkmanAutoBackup.saveSnapshot(getApplication(), payload, "before_reset")
+            } catch (_: Throwable) {
+            }
+        }
         resetDspFlat()
         setPerformanceMode(com.example.util.PerformanceMode.AUTO)
         setSleepTimerMinutes(null)
@@ -1345,6 +1352,14 @@ class KuroDeckViewModel(
     }
 
     private fun refreshActiveTrackAssets(track: AudioTrack) {
+        val albumKey = "${track.albumArtist.ifBlank { track.artist }}::${track.album}".lowercase(java.util.Locale.ROOT)
+        AudioEngineBus.activeTrackAlbumReplayGainDb = AudioEngineBus.albumReplayGainMap[albumKey]
+        val q = _uiState.value.queueTracks
+        val qIdx = q.indexOfFirst { it.id == track.id }
+        val prevSame = qIdx > 0 && q[qIdx - 1].album.equals(track.album, ignoreCase = true)
+        val nextSame = qIdx in 0 until q.lastIndex && q[qIdx + 1].album.equals(track.album, ignoreCase = true)
+        AudioEngineBus.isSequentialSameAlbum = !_uiState.value.shuffleEnabled && (prevSame || nextSame)
+
         // Defer adjacent cover pre-warming by 240ms so the active 175ms slide animation runs
         // with 100% GPU/CPU headroom and rapid multi-taps cancel obsolete prewarms cleanly.
         assetPrewarmJob?.cancel()
@@ -2093,22 +2108,27 @@ class KuroDeckViewModel(
         }
     }
 
+    private suspend fun buildCurrentBackupPayload(): com.example.data.WalkmanBackupPayload {
+        val state = _uiState.value
+        return com.example.data.WalkmanBackupPayload(
+            dspConfig = AudioEngineBus.currentConfigSnapshot,
+            themeMode = state.themeMode,
+            appSettings = currentAppSettings(),
+            favoriteIds = prefs.favoriteIdsFlow.first(),
+            playlists = state.playlists,
+            bookmarks = state.bookmarks,
+            tagOverrides = state.tagOverrides,
+            excludedFolders = state.excludedFolders,
+            minTrackDurationSec = state.minTrackDurationSec,
+            shuffleEnabled = state.shuffleEnabled,
+            repeatMode = state.repeatMode
+        )
+    }
+
     fun exportFullBackupToUri(destinationUri: Uri) {
         safeScope.launch {
             val state = _uiState.value
-            val payload = com.example.data.WalkmanBackupPayload(
-                dspConfig = AudioEngineBus.currentConfigSnapshot,
-                themeMode = state.themeMode,
-                appSettings = currentAppSettings(),
-                favoriteIds = prefs.favoriteIdsFlow.first(),
-                playlists = state.playlists,
-                bookmarks = state.bookmarks,
-                tagOverrides = state.tagOverrides,
-                excludedFolders = state.excludedFolders,
-                minTrackDurationSec = state.minTrackDurationSec,
-                shuffleEnabled = state.shuffleEnabled,
-                repeatMode = state.repeatMode
-            )
+            val payload = buildCurrentBackupPayload()
             val json = withContext(Dispatchers.Default) {
                 com.example.data.WalkmanBackupManager.serialize(payload)
             }
@@ -2675,6 +2695,14 @@ class KuroDeckViewModel(
             val ctrl = activeControllerOrNull()
             val wasPlaying = ctrl?.isPlaying == true || stateBefore.isPlaying
 
+            try {
+                com.example.data.WalkmanAutoBackup.saveSnapshot(
+                    getApplication(),
+                    buildCurrentBackupPayload(),
+                    "before_delete"
+                )
+            } catch (_: Throwable) {
+            }
             unshuffledQueueTrackIds = unshuffledQueueTrackIds.filterNot { it in deletedIds }
             val result = deletionCoordinator.purgeDeletedTracks(stateBefore, deletedTracks)
             val resolvedQueue = resolveQueueTracks(result.remainingTracks, result.remainingQueueIds)
@@ -2958,6 +2986,49 @@ class KuroDeckViewModel(
         dspManager.updateAndPersistDebounced(_uiState.value.activeOutputRoute, immediateDiskSave = true) {
             it.copy(monoDownmix = !it.monoDownmix)
         }
+    }
+
+    fun updateReplayGainMode(mode: com.example.model.ReplayGainMode) {
+        dspManager.updateAndPersistDebounced(_uiState.value.activeOutputRoute, immediateDiskSave = true) {
+            it.copy(replayGainMode = mode)
+        }
+    }
+
+    fun toggleLoudnessContour() {
+        dspManager.updateAndPersistDebounced(_uiState.value.activeOutputRoute, immediateDiskSave = true) {
+            it.copy(loudnessContourEnabled = !it.loudnessContourEnabled)
+        }
+    }
+
+    fun updateDeEsserAmount(amount: Float) {
+        dspManager.updateAndPersistDebounced(_uiState.value.activeOutputRoute) {
+            it.copy(deEsserAmount = amount.coerceIn(0f, 1f))
+        }
+    }
+
+    fun startSmartRadioFromTrack(seedTrack: AudioTrack) {
+        val state = _uiState.value
+        val radioQueue = com.example.data.SmartPlaylistEngine.generateRadioQueue(
+            seed = seedTrack,
+            library = state.tracks,
+            playStats = state.playStats,
+            maxItems = 60
+        )
+        val radioIds = radioQueue.map { it.id }
+        _uiState.update {
+            it.copy(
+                queueTrackIds = radioIds,
+                queueTracks = radioQueue,
+                currentTrackId = seedTrack.id,
+                currentTrack = seedTrack,
+                durationMs = seedTrack.durationMs,
+                statusBanner = "SMART RADIO // ${seedTrack.title.uppercase()} (${radioQueue.size} TRK)"
+            )
+        }
+        AudioEngineBus.isSequentialSameAlbum = false
+        val albumKey = "${seedTrack.albumArtist.ifBlank { seedTrack.artist }}::${seedTrack.album}".lowercase(java.util.Locale.ROOT)
+        AudioEngineBus.activeTrackAlbumReplayGainDb = AudioEngineBus.albumReplayGainMap[albumKey]
+        selectAndPlayTrack(seedTrack)
     }
 
     fun updateCrossfadeSeconds(seconds: Int) {
