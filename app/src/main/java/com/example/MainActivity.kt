@@ -170,12 +170,26 @@ class MainActivity : AppCompatActivity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        handleShortcutIntent(intent)
         enableEdgeToEdge(
             statusBarStyle = SystemBarStyle.dark(Color.TRANSPARENT),
             navigationBarStyle = SystemBarStyle.dark(Color.TRANSPARENT)
         )
         setContent {
             NeoPlayerApp(viewModel = deckViewModel)
+        }
+    }
+
+    override fun onNewIntent(intent: Intent) {
+        super.onNewIntent(intent)
+        setIntent(intent)
+        handleShortcutIntent(intent)
+    }
+
+    private fun handleShortcutIntent(intent: Intent?) {
+        if (intent?.action == "com.example.walkman.SHORTCUT") {
+            val action = intent.getStringExtra("walkman_shortcut_action")
+            deckViewModel.submitShortcutAction(action)
         }
     }
 
@@ -323,6 +337,48 @@ private fun NeoPlayerApp(
     }
 
     var currentTab by rememberSaveable { mutableStateOf(KuroTab.DECK) }
+    val pendingShortcutAction by viewModel.pendingShortcutAction.collectAsStateWithLifecycle()
+    LaunchedEffect(pendingShortcutAction, uiState.tracks.isNotEmpty()) {
+        val action = pendingShortcutAction ?: return@LaunchedEffect
+        when (action) {
+            "RESUME" -> {
+                currentTab = KuroTab.DECK
+                if (!uiState.isPlaying) {
+                    viewModel.togglePlayPause()
+                }
+                viewModel.consumeShortcutAction()
+            }
+            "DSP_CORE" -> {
+                currentTab = KuroTab.DSP
+                viewModel.consumeShortcutAction()
+            }
+            "HIRES" -> {
+                currentTab = KuroTab.VAULT
+                val hiRes = uiState.tracks.filter {
+                    com.example.data.SmartPlaylistEngine.filter(
+                        com.example.data.SmartPlaylistKind.HI_RES_LOSSLESS,
+                        listOf(it),
+                        uiState.playStats
+                    ).isNotEmpty()
+                }
+                if (hiRes.isNotEmpty()) {
+                    viewModel.playTrackList(hiRes, hiRes.first())
+                }
+                viewModel.consumeShortcutAction()
+            }
+            "SMART_RADIO" -> {
+                val seed = uiState.currentTrack ?: uiState.tracks.firstOrNull()
+                if (seed != null) {
+                    viewModel.startSmartRadioFromTrack(seed)
+                    currentTab = KuroTab.DECK
+                    viewModel.consumeShortcutAction()
+                } else if (!uiState.isScanning) {
+                    viewModel.consumeShortcutAction()
+                }
+            }
+            else -> viewModel.consumeShortcutAction()
+        }
+    }
     val overlayState = rememberWalkmanOverlayState()
     var pendingLrcTrackId by remember { mutableStateOf<String?>(null) }
     var pendingExportPlaylistId by remember { mutableStateOf<String?>(null) }
@@ -970,6 +1026,8 @@ private fun NeoPlayerApp(
                         onAdjustOffset = viewModel::adjustLyricsOffset,
                         onResetOffset = viewModel::resetLyricsOffset,
                         onImportLrcClick = { launchLrcPicker(uiState.currentTrack?.id) },
+                        onFontScaleChange = viewModel::setLyricFontScale,
+                        onHighContrastChange = viewModel::setLyricHighContrast,
                         onDismiss = overlayState::dismissOverlay
                     )
                 }
@@ -1133,6 +1191,7 @@ private fun NeoPlayerApp(
                         onToggleExcludedFolder = viewModel::toggleExcludedFolder,
                         onExportBackup = launchBackupExport,
                         onRestoreBackup = launchBackupRestore,
+                        onRestoreAutoBackupSnapshot = viewModel::restoreAutoBackupSnapshot,
                         onExportDiagnostics = launchDiagnosticsExport,
                         onRescanLibrary = requestStorageOrRescan,
                         onImportFiles = launchAudioPicker,
@@ -1576,6 +1635,7 @@ private fun NeoTabContent(
                 onOpenBatchOnlineSync = onOpenBatchOnlineSync,
                 onOpenTrackDetails = onOpenTrackDetails,
                 onStartSmartRadio = viewModel::startSmartRadioFromTrack,
+                onSaveSmartPlaylist = viewModel::saveSmartPlaylistAsPlaylist,
                 modifier = Modifier.padding(bottom = nonDeckBottomPad)
             )
 
@@ -1614,6 +1674,9 @@ private fun NeoTabContent(
                 onPitchChange = viewModel::updatePitch,
                 onResetFlat = viewModel::resetDspFlat,
                 onOpenSettings = onOpenSettings,
+                onSaveDspSlot = viewModel::saveDspSlot,
+                onLoadDspSlot = viewModel::loadDspSlot,
+                onClearDspSlot = viewModel::clearDspSlot,
                 modifier = Modifier.padding(bottom = nonDeckBottomPad)
             )
 

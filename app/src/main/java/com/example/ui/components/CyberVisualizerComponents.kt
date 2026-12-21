@@ -11,6 +11,7 @@ import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.detectDragGestures
 import androidx.compose.foundation.gestures.detectHorizontalDragGestures
 import androidx.compose.foundation.gestures.detectTapGestures
@@ -28,6 +29,7 @@ import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.shape.CutCornerShape
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
+import androidx.compose.material3.minimumInteractiveComponentSize
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -1083,13 +1085,28 @@ fun TacticalWaveformScrubber(
                 )
             }
 
-            Text(
-                text = "-${formatTimecode((safeDuration - displayPositionMs).coerceAtLeast(0L))}",
-                style = MaterialTheme.typography.labelMedium,
-                color = MutedSteel,
-                maxLines = 1,
-                softWrap = false
-            )
+            var showRemainingTime by remember { mutableStateOf(true) }
+            Box(
+                modifier = Modifier
+                    .minimumInteractiveComponentSize()
+                    .clip(CutCornerShape(3.dp))
+                    .clickable { showRemainingTime = !showRemainingTime }
+                    .padding(horizontal = 2.dp, vertical = 2.dp)
+                    .testTag("waveform_timecode_toggle"),
+                contentAlignment = Alignment.CenterEnd
+            ) {
+                Text(
+                    text = if (showRemainingTime) {
+                        "-${formatTimecode((safeDuration - displayPositionMs).coerceAtLeast(0L))}"
+                    } else {
+                        formatTimecode(safeDuration)
+                    },
+                    style = MaterialTheme.typography.labelMedium,
+                    color = if (showRemainingTime) MutedSteel else activeAccent.copy(alpha = 0.85f),
+                    maxLines = 1,
+                    softWrap = false
+                )
+            }
         }
     }
 }

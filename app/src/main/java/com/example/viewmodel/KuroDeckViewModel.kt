@@ -200,6 +200,19 @@ class KuroDeckViewModel(
 
     // Event-driven playback signal so the position polling loop fully suspends (0% CPU) when paused
     private val playbackRunningSignal = MutableStateFlow(false)
+    private val _pendingShortcutAction = MutableStateFlow<String?>(null)
+    val pendingShortcutAction: StateFlow<String?> = _pendingShortcutAction.asStateFlow()
+    private var appliedPerTrackSpeedTrackId: String? = null
+
+    fun submitShortcutAction(action: String?) {
+        if (!action.isNullOrBlank()) {
+            _pendingShortcutAction.value = action
+        }
+    }
+
+    fun consumeShortcutAction() {
+        _pendingShortcutAction.value = null
+    }
 
     companion object {
         const val CLEAR_ARTWORK_SENTINEL = com.example.data.TrackTagOverrideHelper.CLEAR_ARTWORK_SENTINEL
@@ -569,6 +582,10 @@ class KuroDeckViewModel(
 
             com.example.util.HardwareProfile.setUserMode(savedPerfMode)
             AudioEngineBus.setPersianFontStyle(com.example.ui.theme.PersianFontStyle.fromId(savedPersianFontId))
+            AudioEngineBus.publishDspSlots(startupPrefs.dspSlotA, startupPrefs.dspSlotB, startupPrefs.activeDspSlot)
+            AudioEngineBus.setLyricFontScale(startupPrefs.lyricFontScale)
+            AudioEngineBus.setLyricHighContrast(startupPrefs.lyricHighContrast)
+            AudioEngineBus.perTrackSpeedMap = startupPrefs.perTrackSpeedMap
             AudioEngineBus.shuffleEnabled = savedShuffle
             syncAppSettingsToBus(savedAppSettings)
             AudioEngineBus.setDspConfig(effectiveDsp)
@@ -1686,6 +1703,23 @@ class KuroDeckViewModel(
         refreshActiveTrackAssets(track)
         safeScope.launch { prefs.saveLastTrackId(track.id) }
 
+        val savedTrackSpeed = AudioEngineBus.perTrackSpeedMap[track.id]
+        if (savedTrackSpeed != null) {
+            appliedPerTrackSpeedTrackId = track.id
+            val updated = dspManager.updateAndPersistDebounced(_uiState.value.activeOutputRoute) { cur ->
+                val isCustom = kotlin.math.abs(savedTrackSpeed - 1.0f) > 0.01f || kotlin.math.abs(cur.playbackPitch - 1.0f) > 0.01f
+                cur.copy(playbackSpeed = savedTrackSpeed, chronosActive = isCustom)
+            }
+            applyPlaybackParameters(updated)
+        } else if (appliedPerTrackSpeedTrackId != null && appliedPerTrackSpeedTrackId != track.id) {
+            appliedPerTrackSpeedTrackId = null
+            val updated = dspManager.updateAndPersistDebounced(_uiState.value.activeOutputRoute) { cur ->
+                val isCustom = kotlin.math.abs(cur.playbackPitch - 1.0f) > 0.01f
+                cur.copy(playbackSpeed = 1.0f, chronosActive = isCustom)
+            }
+            applyPlaybackParameters(updated)
+        }
+
         _playbackPositionMs.value = 0L
         _uiState.update {
             it.copy(
@@ -1850,6 +1884,30 @@ class KuroDeckViewModel(
             it.copy(
                 playlists = updated,
                 statusBanner = "PLAYLIST CREATED // ${clean.uppercase()}"
+            )
+        }
+        safeScope.launch(Dispatchers.IO) { libraryRepository.upsertPlaylist(newPlaylist) }
+    }
+
+    fun saveSmartPlaylistAsPlaylist(kind: com.example.data.SmartPlaylistKind, subset: List<AudioTrack>) {
+        if (subset.isEmpty()) return
+        val baseTitle = when (kind) {
+            com.example.data.SmartPlaylistKind.UNPLAYED -> "Unplayed"
+            com.example.data.SmartPlaylistKind.TOP_WEEK -> "Top Week"
+            com.example.data.SmartPlaylistKind.HI_RES_LOSSLESS -> "Hi-Res"
+            com.example.data.SmartPlaylistKind.MISSING_META -> "Missing Info"
+        }
+        val cleanName = "Smart // $baseTitle"
+        val newPlaylist = UserPlaylist(
+            id = "pl_${UUID.randomUUID().toString().take(8)}",
+            name = cleanName,
+            trackIds = subset.map { it.id }
+        )
+        val updated = (_uiState.value.playlists + newPlaylist).sortedBy { it.name.lowercase() }
+        _uiState.update {
+            it.copy(
+                playlists = updated,
+                statusBanner = "SAVED SMART PLAYLIST // ${baseTitle.uppercase()} (${subset.size})"
             )
         }
         safeScope.launch(Dispatchers.IO) { libraryRepository.upsertPlaylist(newPlaylist) }
@@ -2142,6 +2200,55 @@ class KuroDeckViewModel(
         }
     }
 
+    private suspend fun applyRestoredBackupPayload(payload: com.example.data.WalkmanBackupPayload, sourceLabel: String) {
+        prefs.restoreFromBackup(payload)
+        withContext(Dispatchers.IO) { libraryRepository.restoreFromBackup(payload) }
+        AudioEngineBus.shuffleEnabled = payload.shuffleEnabled
+        syncAppSettingsToBus(payload.appSettings)
+        AudioEngineBus.setDspConfig(payload.dspConfig)
+        applyPlaybackParameters(payload.dspConfig)
+        activeControllerOrNull()?.let { ctrl ->
+            ctrl.shuffleModeEnabled = false
+            ctrl.repeatMode = payload.repeatMode
+        }
+        com.example.util.WalkmanDiagnostics.log("BACKUP", "Restored $sourceLabel (${payload.playlists.size} playlists, shuffle=${payload.shuffleEnabled}, repeat=${payload.repeatMode})")
+
+        _uiState.update {
+            it.copy(
+                themeMode = payload.themeMode,
+                shuffleEnabled = payload.shuffleEnabled,
+                repeatMode = payload.repeatMode,
+                playlists = payload.playlists,
+                bookmarks = payload.bookmarks,
+                tagOverrides = payload.tagOverrides,
+                excludedFolders = payload.excludedFolders,
+                minTrackDurationSec = payload.minTrackDurationSec,
+                hideShortClips = payload.minTrackDurationSec >= 30 || payload.appSettings.hideShortClips,
+                hapticsEnabled = payload.appSettings.hapticStrength != com.example.ui.components.HapticStrength.OFF,
+                hapticStrength = payload.appSettings.hapticStrength,
+                mechanicalSfxEnabled = payload.appSettings.mechanicalSfxEnabled,
+                crtScanlinesEnabled = payload.appSettings.crtScanlinesEnabled,
+                keepScreenOn = payload.appSettings.keepScreenOn,
+                pauseOnHeadsetDisconnect = payload.appSettings.pauseOnHeadsetDisconnect,
+                autoResumeOnHeadsetConnect = payload.appSettings.autoResumeOnHeadsetConnect,
+                resumeLastPosition = payload.appSettings.resumeLastPosition,
+                hardwareOffloadEnabled = payload.appSettings.hardwareOffloadEnabled,
+                lossyHeadroomGuard = payload.appSettings.lossyHeadroomGuard,
+                floatOutputEnabled = payload.appSettings.floatOutputEnabled,
+                usbDacDirectRateEnabled = payload.appSettings.usbDacDirectRateEnabled,
+                dolbyAtmosEnabled = payload.appSettings.dolbyAtmosEnabled,
+                visualizerPeakHold = payload.appSettings.visualizerPeakHold,
+                visualizerSensitivity = payload.appSettings.visualizerSensitivity,
+                seekStepSeconds = payload.appSettings.seekStepSeconds,
+                oledPureBlack = payload.appSettings.oledPureBlack,
+                deckCassetteView = payload.appSettings.deckCassetteView,
+                volumeLongPressSkip = payload.appSettings.volumeLongPressSkip,
+                statusBanner = "$sourceLabel // ${payload.playlists.size} PLAYLISTS & DSP"
+            )
+        }
+        refreshDeviceLibrary(silentBackground = true)
+    }
+
     fun restoreFullBackupFromUri(sourceUri: Uri) {
         safeScope.launch {
             val payload = metadataCoordinator.readBackupFromUri(sourceUri)
@@ -2149,53 +2256,20 @@ class KuroDeckViewModel(
                 _uiState.update { it.copy(statusBanner = "INVALID WALKMAN BACKUP FILE") }
                 return@launch
             }
+            applyRestoredBackupPayload(payload, "BACKUP RESTORED")
+        }
+    }
 
-            prefs.restoreFromBackup(payload)
-            withContext(Dispatchers.IO) { libraryRepository.restoreFromBackup(payload) }
-            AudioEngineBus.shuffleEnabled = payload.shuffleEnabled
-            syncAppSettingsToBus(payload.appSettings)
-            AudioEngineBus.setDspConfig(payload.dspConfig)
-            applyPlaybackParameters(payload.dspConfig)
-            activeControllerOrNull()?.let { ctrl ->
-                ctrl.shuffleModeEnabled = false
-                ctrl.repeatMode = payload.repeatMode
+    fun restoreAutoBackupSnapshot(file: File) {
+        safeScope.launch {
+            val payload = withContext(Dispatchers.IO) {
+                com.example.data.WalkmanAutoBackup.loadPayload(file)
             }
-            com.example.util.WalkmanDiagnostics.log("BACKUP", "Restored JSON (${payload.playlists.size} playlists, shuffle=${payload.shuffleEnabled}, repeat=${payload.repeatMode})")
-
-            _uiState.update {
-                it.copy(
-                    themeMode = payload.themeMode,
-                    shuffleEnabled = payload.shuffleEnabled,
-                    repeatMode = payload.repeatMode,
-                    playlists = payload.playlists,
-                    bookmarks = payload.bookmarks,
-                    tagOverrides = payload.tagOverrides,
-                    excludedFolders = payload.excludedFolders,
-                    minTrackDurationSec = payload.minTrackDurationSec,
-                    hideShortClips = payload.minTrackDurationSec >= 30 || payload.appSettings.hideShortClips,
-                    hapticsEnabled = payload.appSettings.hapticStrength != com.example.ui.components.HapticStrength.OFF,
-                    hapticStrength = payload.appSettings.hapticStrength,
-                    mechanicalSfxEnabled = payload.appSettings.mechanicalSfxEnabled,
-                    crtScanlinesEnabled = payload.appSettings.crtScanlinesEnabled,
-                    keepScreenOn = payload.appSettings.keepScreenOn,
-                    pauseOnHeadsetDisconnect = payload.appSettings.pauseOnHeadsetDisconnect,
-                    autoResumeOnHeadsetConnect = payload.appSettings.autoResumeOnHeadsetConnect,
-                    resumeLastPosition = payload.appSettings.resumeLastPosition,
-                    hardwareOffloadEnabled = payload.appSettings.hardwareOffloadEnabled,
-                    lossyHeadroomGuard = payload.appSettings.lossyHeadroomGuard,
-                    floatOutputEnabled = payload.appSettings.floatOutputEnabled,
-                    usbDacDirectRateEnabled = payload.appSettings.usbDacDirectRateEnabled,
-                    dolbyAtmosEnabled = payload.appSettings.dolbyAtmosEnabled,
-                    visualizerPeakHold = payload.appSettings.visualizerPeakHold,
-                    visualizerSensitivity = payload.appSettings.visualizerSensitivity,
-                    seekStepSeconds = payload.appSettings.seekStepSeconds,
-                    oledPureBlack = payload.appSettings.oledPureBlack,
-                    deckCassetteView = payload.appSettings.deckCassetteView,
-                    volumeLongPressSkip = payload.appSettings.volumeLongPressSkip,
-                    statusBanner = "BACKUP RESTORED // ${payload.playlists.size} PLAYLISTS & DSP"
-                )
+            if (payload == null) {
+                _uiState.update { it.copy(statusBanner = "AUTO-BACKUP READ FAILED") }
+                return@launch
             }
-            refreshDeviceLibrary(silentBackground = true)
+            applyRestoredBackupPayload(payload, "SNAPSHOT RESTORED")
         }
     }
 
@@ -2703,6 +2777,14 @@ class KuroDeckViewModel(
                 )
             } catch (_: Throwable) {
             }
+            try {
+                com.example.data.WalkmanAutoBackup.saveSnapshot(
+                    getApplication(),
+                    buildCurrentBackupPayload(),
+                    "before_delete"
+                )
+            } catch (_: Throwable) {
+            }
             unshuffledQueueTrackIds = unshuffledQueueTrackIds.filterNot { it in deletedIds }
             val result = deletionCoordinator.purgeDeletedTracks(stateBefore, deletedTracks)
             val resolvedQueue = resolveQueueTracks(result.remainingTracks, result.remainingQueueIds)
@@ -2917,6 +2999,19 @@ class KuroDeckViewModel(
             current.copy(playbackSpeed = snapped, chronosActive = isCustom)
         }
         applyPlaybackParameters(updated)
+        val trackId = _uiState.value.currentTrackId
+        if (!trackId.isNullOrBlank()) {
+            val nextMap = AudioEngineBus.perTrackSpeedMap.toMutableMap()
+            if (kotlin.math.abs(snapped - 1.0f) < 0.01f) {
+                nextMap.remove(trackId)
+                if (appliedPerTrackSpeedTrackId == trackId) appliedPerTrackSpeedTrackId = null
+            } else {
+                nextMap[trackId] = snapped
+                appliedPerTrackSpeedTrackId = trackId
+            }
+            AudioEngineBus.perTrackSpeedMap = nextMap
+            safeScope.launch { prefs.savePerTrackSpeedMap(nextMap) }
+        }
     }
 
     fun updatePitch(pitch: Float) {
@@ -2935,7 +3030,68 @@ class KuroDeckViewModel(
             current.copy(playbackSpeed = 1.0f, playbackPitch = 1.0f, chronosActive = false)
         }
         applyPlaybackParameters(updated)
+        val trackId = _uiState.value.currentTrackId
+        if (!trackId.isNullOrBlank() && AudioEngineBus.perTrackSpeedMap.containsKey(trackId)) {
+            val nextMap = AudioEngineBus.perTrackSpeedMap.toMutableMap().apply { remove(trackId) }
+            AudioEngineBus.perTrackSpeedMap = nextMap
+            appliedPerTrackSpeedTrackId = null
+            safeScope.launch { prefs.savePerTrackSpeedMap(nextMap) }
+        }
         _uiState.update { it.copy(statusBanner = "PLAYBACK SPEED // 1.00X NORMAL") }
+    }
+
+    fun saveDspSlot(slotId: String) {
+        val normalized = if (slotId == "B") "B" else "A"
+        val snap = AudioEngineBus.currentConfigSnapshot
+        if (normalized == "A") {
+            AudioEngineBus.publishDspSlots(snap, AudioEngineBus.dspSlotB.value, "A")
+        } else {
+            AudioEngineBus.publishDspSlots(AudioEngineBus.dspSlotA.value, snap, "B")
+        }
+        safeScope.launch { prefs.saveDspSlot(normalized, snap) }
+        _uiState.update { it.copy(statusBanner = "DSP SLOT $normalized SAVED // ${snap.eqPresetId.uppercase()}") }
+    }
+
+    fun loadDspSlot(slotId: String) {
+        val normalized = if (slotId == "B") "B" else "A"
+        val target = if (normalized == "A") AudioEngineBus.dspSlotA.value else AudioEngineBus.dspSlotB.value
+        if (target == null) return
+        val updated = dspManager.updateAndPersistDebounced(_uiState.value.activeOutputRoute, immediateDiskSave = true) { cur ->
+            target.copy(
+                playbackSpeed = cur.playbackSpeed,
+                playbackPitch = cur.playbackPitch,
+                chronosActive = cur.chronosActive,
+                crossfadeSeconds = cur.crossfadeSeconds,
+                skipSilenceEnabled = cur.skipSilenceEnabled,
+                fineVolumeGain = cur.fineVolumeGain,
+                autoDeviceProfiles = cur.autoDeviceProfiles
+            )
+        }
+        AudioEngineBus.setActiveDspSlot(normalized)
+        safeScope.launch { prefs.saveActiveDspSlot(normalized) }
+        applyPlaybackParameters(updated)
+        _uiState.update { it.copy(statusBanner = "DSP SLOT $normalized ACTIVE // ${target.eqPresetId.uppercase()}") }
+    }
+
+    fun clearDspSlot(slotId: String) {
+        val normalized = if (slotId == "B") "B" else "A"
+        val nextA = if (normalized == "A") null else AudioEngineBus.dspSlotA.value
+        val nextB = if (normalized == "B") null else AudioEngineBus.dspSlotB.value
+        val nextActive = if (AudioEngineBus.activeDspSlot.value == normalized) null else AudioEngineBus.activeDspSlot.value
+        AudioEngineBus.publishDspSlots(nextA, nextB, nextActive)
+        safeScope.launch { prefs.clearDspSlot(normalized) }
+        _uiState.update { it.copy(statusBanner = "DSP SLOT $normalized CLEARED") }
+    }
+
+    fun setLyricFontScale(scale: Float) {
+        val clamped = scale.coerceIn(0.85f, 1.45f)
+        AudioEngineBus.setLyricFontScale(clamped)
+        safeScope.launch { prefs.saveLyricFontScale(clamped) }
+    }
+
+    fun setLyricHighContrast(enabled: Boolean) {
+        AudioEngineBus.setLyricHighContrast(enabled)
+        safeScope.launch { prefs.saveLyricHighContrast(enabled) }
     }
 
     fun dismissStatusBanner() {

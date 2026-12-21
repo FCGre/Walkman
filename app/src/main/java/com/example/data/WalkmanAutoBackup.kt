@@ -46,13 +46,18 @@ object WalkmanAutoBackup {
             .orEmpty()
     }
 
-    fun loadLatestPayload(context: Context): WalkmanBackupPayload? {
-        val latest = listSnapshots(context).firstOrNull() ?: return null
+    fun loadPayload(file: File): WalkmanBackupPayload? {
+        if (!file.isFile) return null
         return try {
-            WalkmanBackupManager.deserialize(latest.readText(Charsets.UTF_8))
+            WalkmanBackupManager.deserialize(file.readText(Charsets.UTF_8))
         } catch (_: Throwable) {
             null
         }
+    }
+
+    fun loadLatestPayload(context: Context): WalkmanBackupPayload? {
+        val latest = listSnapshots(context).firstOrNull() ?: return null
+        return loadPayload(latest)
     }
 
     internal fun pruneOldSnapshots(dir: File, maxKeep: Int = MAX_SNAPSHOTS) {

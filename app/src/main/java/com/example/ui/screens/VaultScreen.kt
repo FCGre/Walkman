@@ -137,6 +137,7 @@ fun VaultScreen(
     onEditTrackTags: (AudioTrack) -> Unit = {},
     onOpenTrackDetails: (AudioTrack) -> Unit = {},
     onStartSmartRadio: (AudioTrack) -> Unit = {},
+    onSaveSmartPlaylist: (com.example.data.SmartPlaylistKind, List<AudioTrack>) -> Unit = { _, _ -> },
     onOpenStats: () -> Unit = {},
     onRequestStorageOrRescan: () -> Unit,
     onImportFilesClick: () -> Unit,
@@ -707,7 +708,12 @@ fun VaultScreen(
                 com.example.ui.components.VaultSmartPlaylistsStrip(
                     counts = smartCounts,
                     activeSmartKind = activeSmartKind,
-                    onSelectKind = { activeSmartKind = it }
+                    onSelectKind = { activeSmartKind = it },
+                    onSaveActiveAsPlaylist = { kind ->
+                        if (displayedTracks.isNotEmpty()) {
+                            onSaveSmartPlaylist(kind, displayedTracks)
+                        }
+                    }
                 )
 
                 // Multi-Select Tactical Batch Action Toolbar

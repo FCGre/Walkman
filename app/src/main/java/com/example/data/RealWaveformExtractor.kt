@@ -60,7 +60,10 @@ object RealWaveformExtractor {
             }
         } catch (_: Exception) {
             cache.clear()
-            runCatching { file.delete() }
+            try {
+                if (file.exists()) file.delete()
+            } catch (_: SecurityException) {
+            }
         }
     }
 
@@ -143,7 +146,10 @@ object RealWaveformExtractor {
         } catch (_: Exception) {
             null
         } finally {
-            runCatching { extractor.release() }
+            try {
+                extractor.release()
+            } catch (_: RuntimeException) {
+            }
         }
     }
 
@@ -172,7 +178,10 @@ object RealWaveformExtractor {
                 tmp.delete()
             }
         } catch (_: Exception) {
-            runCatching { tmp.delete() }
+            try {
+                if (tmp.exists()) tmp.delete()
+            } catch (_: SecurityException) {
+            }
         }
     }
 }

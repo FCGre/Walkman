@@ -167,6 +167,7 @@ fun SettingsScreen(
     onToggleExcludedFolder: (String) -> Unit = {},
     onExportBackup: () -> Unit = {},
     onRestoreBackup: () -> Unit = {},
+    onRestoreAutoBackupSnapshot: (java.io.File) -> Unit = {},
     onExportDiagnostics: () -> Unit = {},
     onRescanLibrary: () -> Unit,
     onImportFiles: () -> Unit,
@@ -186,6 +187,8 @@ fun SettingsScreen(
     val haptics = rememberCyberHaptics()
     var cacheFeedback by remember { mutableStateOf<String?>(null) }
     var showResetConfirm by remember { mutableStateOf(false) }
+    var showAutoBackupDialog by remember { mutableStateOf(false) }
+    var showServiceLogDialog by remember { mutableStateOf(false) }
     var settingsQuery by remember { mutableStateOf("") }
     var crashReportText by remember { mutableStateOf(WalkmanCrashReporter.readLastCrash(context)) }
     val persianFontStyle by AudioEngineBus.persianFontStyle.collectAsStateWithLifecycle()
@@ -1000,6 +1003,58 @@ fun SettingsScreen(
                                 }
                             }
 
+                            // Auto-Backup Snapshots & Live Service Lifecycle Log
+                            Row(
+                                modifier = Modifier.fillMaxWidth(),
+                                horizontalArrangement = Arrangement.spacedBy(8.dp)
+                            ) {
+                                CyberTacticalButton(
+                                    onClick = {
+                                        haptics.click()
+                                        showAutoBackupDialog = true
+                                    },
+                                    modifier = Modifier
+                                        .weight(1f)
+                                        .height(40.dp),
+                                    containerColor = PanelElevated,
+                                    borderColor = SignalGreen.copy(alpha = 0.6f),
+                                    cutSize = 6.dp,
+                                    enableDefaultHaptic = false,
+                                    testTag = "settings_auto_backup_button"
+                                ) {
+                                    Text(
+                                        text = stringResource(R.string.settings_btn_auto_backup),
+                                        style = MaterialTheme.typography.labelSmall,
+                                        color = SignalGreen,
+                                        maxLines = 1,
+                                        softWrap = false
+                                    )
+                                }
+
+                                CyberTacticalButton(
+                                    onClick = {
+                                        haptics.click()
+                                        showServiceLogDialog = true
+                                    },
+                                    modifier = Modifier
+                                        .weight(1f)
+                                        .height(40.dp),
+                                    containerColor = PanelElevated,
+                                    borderColor = NeonCyan.copy(alpha = 0.6f),
+                                    cutSize = 6.dp,
+                                    enableDefaultHaptic = false,
+                                    testTag = "settings_service_log_button"
+                                ) {
+                                    Text(
+                                        text = stringResource(R.string.settings_btn_service_log),
+                                        style = MaterialTheme.typography.labelSmall,
+                                        color = NeonCyan,
+                                        maxLines = 1,
+                                        softWrap = false
+                                    )
+                                }
+                            }
+
                             Row(
                                 modifier = Modifier.fillMaxWidth(),
                                 horizontalArrangement = Arrangement.spacedBy(6.dp)
@@ -1334,6 +1389,19 @@ fun SettingsScreen(
                     Text(stringResource(R.string.dialog_cancel), color = MutedSteel, style = MaterialTheme.typography.labelLarge)
                 }
             }
+        )
+    }
+
+    if (showAutoBackupDialog) {
+        com.example.ui.components.AutoBackupRestoreDialog(
+            onRestoreSnapshot = onRestoreAutoBackupSnapshot,
+            onDismiss = { showAutoBackupDialog = false }
+        )
+    }
+
+    if (showServiceLogDialog) {
+        com.example.ui.components.ServiceLifecycleLogDialog(
+            onDismiss = { showServiceLogDialog = false }
         )
     }
 }

@@ -269,6 +269,7 @@ fun DeckScreen(
                         onToggleFavorite = onToggleFavorite
                     )
                     DeckFftPanel(
+                        currentTrack = currentTrack,
                         telemetryFlow = telemetryFlow,
                         dspConfig = dspConfig,
                         isPlaying = isPlaying,
@@ -391,6 +392,7 @@ fun DeckScreen(
 
                 // 5. Compact Live 32-Band FFT + Dual Stereo VU Panel (isolated telemetry collector)
                 DeckFftPanel(
+                    currentTrack = currentTrack,
                     telemetryFlow = telemetryFlow,
                     dspConfig = dspConfig,
                     isPlaying = isPlaying,
@@ -1298,6 +1300,7 @@ private fun DeckTitleAndFavoriteRow(
 
 @Composable
 private fun DeckFftPanel(
+    currentTrack: AudioTrack? = null,
     telemetryFlow: StateFlow<AudioTelemetry>,
     dspConfig: DspConfig,
     isPlaying: Boolean,
@@ -1307,7 +1310,14 @@ private fun DeckFftPanel(
     onOpenDspCore: () -> Unit
 ) {
     val haptics = rememberCyberHaptics()
-    // Only observe processingPath & visualizerStyle changes so DeckFftPanel NEVER recomposes on 60-120fps FFT/VU ticks!
+    // Only observe processingPath & visualizerStyle & codec/route changes so DeckFftPanel NEVER recomposes on 60-120fps FFT/VU ticks!
+    val signalSnapshot by remember(telemetryFlow, currentTrack, dspConfig) {
+        telemetryFlow.map { t ->
+            com.example.audio.SignalPathFormatter.format(currentTrack, t, dspConfig)
+        }.distinctUntilChanged()
+    }.collectAsStateWithLifecycle(
+        initialValue = com.example.audio.SignalPathFormatter.format(currentTrack, telemetryFlow.value, dspConfig)
+    )
     val processingPath by remember(telemetryFlow) {
         telemetryFlow.map { it.processingPath }.distinctUntilChanged()
     }.collectAsStateWithLifecycle(initialValue = telemetryFlow.value.processingPath)
@@ -1399,6 +1409,23 @@ private fun DeckFftPanel(
                     modifier = Modifier
                         .clickable { onOpenDspCore() }
                         .testTag("deck_dsp_path_label")
+                )
+            }
+
+            // Concise Signal-Path Telemetry Readout (SRC -> DSP -> OUT)
+            CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Ltr) {
+                Text(
+                    text = signalSnapshot.formatLine(),
+                    style = MaterialTheme.typography.labelSmall.copy(
+                        fontSize = if (compactWidth) 8.sp else 8.8.sp
+                    ),
+                    color = if (signalSnapshot.isBitExact) NeonCyan else MutedSteel,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .clickable { onOpenDspCore() }
+                        .testTag("deck_signal_path_hud")
                 )
             }
 

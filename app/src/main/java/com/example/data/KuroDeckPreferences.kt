@@ -161,6 +161,12 @@ class KuroDeckPreferences(context: Context) {
         val MIN_TRACK_DURATION_SEC = intPreferencesKey("lib_min_track_duration_sec")
         val ROOM_MIGRATION_DONE = booleanPreferencesKey("db_room_migration_v1_done")
         val PERSIAN_FONT_STYLE = stringPreferencesKey("ui_persian_font_style")
+        val DSP_SLOT_A = stringPreferencesKey("dsp_slot_a_json")
+        val DSP_SLOT_B = stringPreferencesKey("dsp_slot_b_json")
+        val ACTIVE_DSP_SLOT = stringPreferencesKey("dsp_active_slot_id")
+        val LYRIC_FONT_SCALE = floatPreferencesKey("ui_lyric_font_scale")
+        val LYRIC_HIGH_CONTRAST = booleanPreferencesKey("ui_lyric_high_contrast")
+        val PER_TRACK_SPEED_MAP = stringPreferencesKey("pb_per_track_speed_map_json")
 
         fun deviceProfileKey(route: AudioOutputRoute) =
             stringPreferencesKey("device_profile_${route.id}")
@@ -349,7 +355,13 @@ class KuroDeckPreferences(context: Context) {
         val minTrackDurationSec: Int = 0,
         val favoriteIds: Set<String> = emptySet(),
         val lastTrackId: String? = null,
-        val lastPositionMs: Long = 0L
+        val lastPositionMs: Long = 0L,
+        val dspSlotA: DspConfig? = null,
+        val dspSlotB: DspConfig? = null,
+        val activeDspSlot: String? = null,
+        val lyricFontScale: Float = 1.0f,
+        val lyricHighContrast: Boolean = false,
+        val perTrackSpeedMap: Map<String, Float> = emptyMap()
     )
 
     suspend fun loadStartupPreferencesSnapshot(): StartupPreferencesSnapshot {
@@ -445,7 +457,13 @@ class KuroDeckPreferences(context: Context) {
             minTrackDurationSec = minDur,
             favoriteIds = prefs[Keys.FAVORITE_IDS] ?: emptySet(),
             lastTrackId = prefs[Keys.LAST_TRACK_ID],
-            lastPositionMs = prefs[Keys.LAST_POSITION_MS] ?: 0L
+            lastPositionMs = prefs[Keys.LAST_POSITION_MS] ?: 0L,
+            dspSlotA = prefs[Keys.DSP_SLOT_A]?.let { deserializeDspSlot(it) },
+            dspSlotB = prefs[Keys.DSP_SLOT_B]?.let { deserializeDspSlot(it) },
+            activeDspSlot = prefs[Keys.ACTIVE_DSP_SLOT]?.takeIf { it == "A" || it == "B" },
+            lyricFontScale = (prefs[Keys.LYRIC_FONT_SCALE] ?: 1.0f).coerceIn(0.85f, 1.45f),
+            lyricHighContrast = prefs[Keys.LYRIC_HIGH_CONTRAST] ?: false,
+            perTrackSpeedMap = prefs[Keys.PER_TRACK_SPEED_MAP]?.let { deserializeSpeedMap(it) }.orEmpty()
         )
     }
 
@@ -597,6 +615,57 @@ class KuroDeckPreferences(context: Context) {
         safeEdit { prefs ->
             prefs[Keys.PERSIAN_FONT_STYLE] = styleId
         }
+    }
+
+    suspend fun saveDspSlot(slotId: String, config: DspConfig) {
+        val key = if (slotId == "B") Keys.DSP_SLOT_B else Keys.DSP_SLOT_A
+        safeEdit { prefs ->
+            prefs[key] = serializeDspSlot(config)
+            prefs[Keys.ACTIVE_DSP_SLOT] = if (slotId == "B") "B" else "A"
+        }
+    }
+
+    suspend fun clearDspSlot(slotId: String) {
+        val key = if (slotId == "B") Keys.DSP_SLOT_B else Keys.DSP_SLOT_A
+        safeEdit { prefs ->
+            prefs.remove(key)
+            if (prefs[Keys.ACTIVE_DSP_SLOT] == slotId) {
+                prefs.remove(Keys.ACTIVE_DSP_SLOT)
+            }
+        }
+    }
+
+    suspend fun saveActiveDspSlot(slotId: String?) {
+        safeEdit { prefs ->
+            if (slotId == "A" || slotId == "B") {
+                prefs[Keys.ACTIVE_DSP_SLOT] = slotId
+            } else {
+                prefs.remove(Keys.ACTIVE_DSP_SLOT)
+            }
+        }
+    }
+
+    suspend fun saveLyricFontScale(scale: Float) {
+        safeEdit { prefs ->
+            prefs[Keys.LYRIC_FONT_SCALE] = scale.coerceIn(0.85f, 1.45f)
+        }
+    }
+
+    suspend fun saveLyricHighContrast(enabled: Boolean) {
+        safeEdit { prefs ->
+            prefs[Keys.LYRIC_HIGH_CONTRAST] = enabled
+        }
+    }
+
+    suspend fun savePerTrackSpeedMap(map: Map<String, Float>) {
+        safeEdit { prefs ->
+            prefs[Keys.PER_TRACK_SPEED_MAP] = serializeSpeedMap(map)
+        }
+    }
+
+    suspend fun loadPerTrackSpeedMap(): Map<String, Float> {
+        val raw = safeFirstPrefs()[Keys.PER_TRACK_SPEED_MAP] ?: return emptyMap()
+        return deserializeSpeedMap(raw)
     }
 
     suspend fun saveUserPlaylists(playlists: List<UserPlaylist>) {
@@ -874,5 +943,125 @@ class KuroDeckPreferences(context: Context) {
             tapeWarmth = warmth,
             isCustom = true
         )
+    }
+
+    companion object {
+        private const val MAX_SPEED_ENTRIES = 250
+
+        fun serializeDspSlot(d: DspConfig): String {
+            val obj = org.json.JSONObject()
+            obj.put("pureDirectBypass", d.pureDirectBypass)
+            obj.put("eqEnabled", d.eqEnabled)
+            obj.put("eqPresetId", d.eqPresetId)
+            obj.put("bandGainsDb", org.json.JSONArray(d.bandGainsDb.map { it.toDouble() }))
+            obj.put("preampDb", d.preampDb.toDouble())
+            obj.put("stereoWidth", d.stereoWidth.toDouble())
+            obj.put("tapeWarmth", d.tapeWarmth.toDouble())
+            obj.put("subBassExciter", d.subBassExciter.toDouble())
+            obj.put("sideHighShelfDb", d.sideHighShelfDb.toDouble())
+            obj.put("crossfeedAmount", d.crossfeedAmount.toDouble())
+            obj.put("softClipLimiter", d.softClipLimiter)
+            obj.put("replayGainEnabled", d.replayGainEnabled)
+            obj.put("replayGainTargetDb", d.replayGainTargetDb.toDouble())
+            obj.put("replayGainMode", d.replayGainMode.id)
+            obj.put("loudnessContourEnabled", d.loudnessContourEnabled)
+            obj.put("deEsserAmount", d.deEsserAmount.toDouble())
+            obj.put("nightModeDrc", d.nightModeDrc)
+            obj.put("channelBalance", d.channelBalance.toDouble())
+            obj.put("monoDownmix", d.monoDownmix)
+            obj.put("parametricEnabled", d.parametricEnabled)
+            obj.put("autoEqProfileId", d.autoEqProfileId)
+            obj.put("parametricBands", org.json.JSONArray().apply {
+                d.parametricBands.forEach { b ->
+                    put(org.json.JSONObject().apply {
+                        put("freqHz", b.freqHz.toDouble())
+                        put("gainDb", b.gainDb.toDouble())
+                        put("q", b.q.toDouble())
+                        put("enabled", b.enabled)
+                    })
+                }
+            })
+            return obj.toString()
+        }
+
+        fun deserializeDspSlot(raw: String): DspConfig? {
+            return try {
+                val obj = org.json.JSONObject(raw)
+                val bandsArr = obj.optJSONArray("bandGainsDb")
+                val bands = if (bandsArr != null && bandsArr.length() == 10) {
+                    List(10) { idx -> bandsArr.optDouble(idx, 0.0).toFloat().coerceIn(-12f, 12f) }
+                } else {
+                    DspConfig.FLAT_BANDS
+                }
+                val peqArr = obj.optJSONArray("parametricBands")
+                val peqBands = if (peqArr != null && peqArr.length() == 5) {
+                    List(5) { idx ->
+                        val bo = peqArr.getJSONObject(idx)
+                        ParametricBand(
+                            freqHz = bo.optDouble("freqHz", 1000.0).toFloat().coerceIn(20f, 20000f),
+                            gainDb = bo.optDouble("gainDb", 0.0).toFloat().coerceIn(-12f, 12f),
+                            q = bo.optDouble("q", 1.41).toFloat().coerceIn(0.25f, 8f),
+                            enabled = bo.optBoolean("enabled", true)
+                        )
+                    }
+                } else {
+                    DspConfig.DEFAULT_PARAMETRIC_BANDS
+                }
+                DspConfig(
+                    pureDirectBypass = obj.optBoolean("pureDirectBypass", false),
+                    eqEnabled = obj.optBoolean("eqEnabled", true),
+                    eqPresetId = obj.optString("eqPresetId", "flat"),
+                    bandGainsDb = bands,
+                    preampDb = obj.optDouble("preampDb", 0.0).toFloat().coerceIn(-12f, 12f),
+                    stereoWidth = obj.optDouble("stereoWidth", 1.0).toFloat().coerceIn(0f, 2f),
+                    tapeWarmth = obj.optDouble("tapeWarmth", 0.0).toFloat().coerceIn(0f, 1f),
+                    subBassExciter = obj.optDouble("subBassExciter", 0.0).toFloat().coerceIn(0f, 1f),
+                    sideHighShelfDb = obj.optDouble("sideHighShelfDb", 0.0).toFloat().coerceIn(-6f, 6f),
+                    crossfeedAmount = obj.optDouble("crossfeedAmount", 0.0).toFloat().coerceIn(0f, 1f),
+                    softClipLimiter = obj.optBoolean("softClipLimiter", true),
+                    replayGainEnabled = obj.optBoolean("replayGainEnabled", false),
+                    replayGainTargetDb = obj.optDouble("replayGainTargetDb", -14.0).toFloat().coerceIn(-24f, -6f),
+                    replayGainMode = com.example.model.ReplayGainMode.fromId(obj.optString("replayGainMode", "auto")),
+                    loudnessContourEnabled = obj.optBoolean("loudnessContourEnabled", false),
+                    deEsserAmount = obj.optDouble("deEsserAmount", 0.0).toFloat().coerceIn(0f, 1f),
+                    nightModeDrc = obj.optBoolean("nightModeDrc", false),
+                    channelBalance = obj.optDouble("channelBalance", 0.0).toFloat().coerceIn(-1f, 1f),
+                    monoDownmix = obj.optBoolean("monoDownmix", false),
+                    parametricEnabled = obj.optBoolean("parametricEnabled", false),
+                    autoEqProfileId = obj.optString("autoEqProfileId", "none"),
+                    parametricBands = peqBands
+                )
+            } catch (_: Throwable) {
+                null
+            }
+        }
+
+        fun serializeSpeedMap(map: Map<String, Float>): String {
+            val obj = org.json.JSONObject()
+            map.entries.toList().takeLast(MAX_SPEED_ENTRIES).forEach { (id, sp) ->
+                if (id.isNotBlank() && sp.isFinite()) {
+                    obj.put(id, sp.coerceIn(0.25f, 2.50f).toDouble())
+                }
+            }
+            return obj.toString()
+        }
+
+        fun deserializeSpeedMap(raw: String): Map<String, Float> {
+            return try {
+                val obj = org.json.JSONObject(raw)
+                val out = LinkedHashMap<String, Float>()
+                val keys = obj.keys()
+                while (keys.hasNext()) {
+                    val k = keys.next()
+                    val v = obj.optDouble(k, 1.0).toFloat()
+                    if (v.isFinite()) {
+                        out[k] = v.coerceIn(0.25f, 2.50f)
+                    }
+                }
+                out
+            } catch (_: Throwable) {
+                emptyMap()
+            }
+        }
     }
 }

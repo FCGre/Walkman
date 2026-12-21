@@ -41,6 +41,7 @@ fun VaultSmartPlaylistsStrip(
     counts: Map<SmartPlaylistKind, Int>,
     activeSmartKind: SmartPlaylistKind?,
     onSelectKind: (SmartPlaylistKind?) -> Unit,
+    onSaveActiveAsPlaylist: ((SmartPlaylistKind) -> Unit)? = null,
     modifier: Modifier = Modifier
 ) {
     val shape = CutCornerShape(5.dp)
@@ -80,6 +81,29 @@ fun VaultSmartPlaylistsStrip(
                     text = "${stringResource(labelRes)} ($count)",
                     style = MaterialTheme.typography.labelSmall.copy(fontSize = 9.5.sp),
                     color = if (selected) VoidBlack else if (count > 0) NeonCyan else MutedSteel,
+                    maxLines = 1,
+                    softWrap = false
+                )
+            }
+        }
+        val activeKind = activeSmartKind
+        if (activeKind != null && (counts[activeKind] ?: 0) > 0 && onSaveActiveAsPlaylist != null) {
+            Box(
+                modifier = Modifier
+                    .minimumInteractiveComponentSize()
+                    .height(34.dp)
+                    .clip(shape)
+                    .background(CyberYellow.copy(alpha = 0.20f))
+                    .border(1.dp, CyberYellow, shape)
+                    .clickable { onSaveActiveAsPlaylist(activeKind) }
+                    .padding(horizontal = 10.dp)
+                    .testTag("smart_pl_save_button"),
+                contentAlignment = Alignment.Center
+            ) {
+                Text(
+                    text = stringResource(R.string.smart_pl_save),
+                    style = MaterialTheme.typography.labelSmall.copy(fontSize = 9.5.sp),
+                    color = CyberYellow,
                     maxLines = 1,
                     softWrap = false
                 )

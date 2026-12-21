@@ -84,6 +84,8 @@ fun LyricsTerminalSheet(
     onAdjustOffset: (Long) -> Unit = {},
     onResetOffset: () -> Unit = {},
     onImportLrcClick: () -> Unit,
+    onFontScaleChange: (Float) -> Unit = { com.example.audio.AudioEngineBus.setLyricFontScale(it) },
+    onHighContrastChange: (Boolean) -> Unit = { com.example.audio.AudioEngineBus.setLyricHighContrast(it) },
     onDismiss: () -> Unit
 ) {
     val context = LocalContext.current
@@ -98,8 +100,8 @@ fun LyricsTerminalSheet(
     var selectedLineIndices by remember(track?.id, lyrics.size) { mutableStateOf<Set<Int>>(emptySet()) }
     var isRenderingCard by remember { mutableStateOf(false) }
     var copiedLyricIndex by remember { mutableStateOf<Int?>(null) }
-    var lyricFontScale by remember { androidx.compose.runtime.mutableFloatStateOf(1.0f) }
-    var highContrastMode by remember { mutableStateOf(false) }
+    val lyricFontScale by com.example.audio.AudioEngineBus.lyricFontScale.collectAsStateWithLifecycle()
+    val highContrastMode by com.example.audio.AudioEngineBus.lyricHighContrast.collectAsStateWithLifecycle()
     var autoScrollLocked by remember(track?.id) { mutableStateOf(false) }
     val haptics = rememberCyberHaptics()
 
@@ -441,7 +443,7 @@ fun LyricsTerminalSheet(
                         label = stringResource(R.string.lyrics_font_smaller),
                         onClick = {
                             haptics.tick()
-                            lyricFontScale = (lyricFontScale - 0.1f).coerceIn(0.85f, 1.45f)
+                            onFontScaleChange((lyricFontScale - 0.1f).coerceIn(0.85f, 1.45f))
                         },
                         tag = "lyrics_font_smaller"
                     )
@@ -449,7 +451,7 @@ fun LyricsTerminalSheet(
                         label = stringResource(R.string.lyrics_font_larger),
                         onClick = {
                             haptics.tick()
-                            lyricFontScale = (lyricFontScale + 0.1f).coerceIn(0.85f, 1.45f)
+                            onFontScaleChange((lyricFontScale + 0.1f).coerceIn(0.85f, 1.45f))
                         },
                         tag = "lyrics_font_larger"
                     )
@@ -460,7 +462,7 @@ fun LyricsTerminalSheet(
                             .border(1.dp, if (highContrastMode) BoneWhite else SteelBorder, CutCornerShape(4.dp))
                             .clickable {
                                 haptics.tick()
-                                highContrastMode = !highContrastMode
+                                onHighContrastChange(!highContrastMode)
                             }
                             .padding(horizontal = 7.dp, vertical = 4.dp)
                             .testTag("lyrics_contrast_toggle"),

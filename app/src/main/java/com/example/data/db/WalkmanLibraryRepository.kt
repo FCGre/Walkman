@@ -37,11 +37,32 @@ class WalkmanLibraryRepository(
     val playStatsFlow: Flow<Map<String, TrackPlayStat>> =
         dao.observePlayStats().map { list -> list.associate { it.trackId to it.toDomain() } }
 
+    private suspend inline fun <T> safeDbCall(op: String, fallback: T, block: () -> T): T {
+        return try {
+            block()
+        } catch (ce: kotlinx.coroutines.CancellationException) {
+            throw ce
+        } catch (err: Throwable) {
+            WalkmanDiagnostics.log("ROOM", "$op failed: ${err.message}")
+            fallback
+        }
+    }
+
+    private suspend inline fun safeDbUnit(op: String, block: () -> Unit) {
+        try {
+            block()
+        } catch (ce: kotlinx.coroutines.CancellationException) {
+            throw ce
+        } catch (err: Throwable) {
+            WalkmanDiagnostics.log("ROOM", "$op failed: ${err.message}")
+        }
+    }
+
     suspend fun migrateFromDataStoreIfNeeded() {
         val prefs = legacyPrefs ?: return
         if (prefs.isRoomMigrationCompleted()) return
 
-        runCatching {
+        safeDbUnit("migrateFromDataStore") {
             val legacyPlaylists = prefs.userPlaylistsFlow.first()
             if (legacyPlaylists.isNotEmpty() && dao.getAllPlaylists().isEmpty()) {
                 dao.upsertPlaylists(legacyPlaylists.map(UserPlaylistEntity::fromDomain))
@@ -67,77 +88,51 @@ class WalkmanLibraryRepository(
                 "ROOM",
                 "Migrated legacy DataStore -> SQLite (${legacyPlaylists.size} playlists, ${legacyBookmarks.size} bookmarks, ${legacyOverrides.size} tags, ${legacyStats.size} stats)"
             )
-        }.onFailure { err ->
-            WalkmanDiagnostics.log("ROOM", "Migration warning: ${err.message}")
         }
     }
 
     suspend fun getAllPlaylists(): List<UserPlaylist> =
-        runCatching { dao.getAllPlaylists().map { it.toDomain() } }
-            .onFailure { WalkmanDiagnostics.log("ROOM", "getAllPlaylists failed: ${it.message}") }
-            .getOrDefault(emptyList())
+        safeDbCall("getAllPlaylists", emptyList()) { dao.getAllPlaylists().map { it.toDomain() } }
 
-    suspend fun saveAllPlaylists(playlists: List<UserPlaylist>) {
-        runCatching { dao.replaceAllPlaylists(playlists.map(UserPlaylistEntity::fromDomain)) }
-            .onFailure { WalkmanDiagnostics.log("ROOM", "saveAllPlaylists failed: ${it.message}") }
-    }
+    suspend fun saveAllPlaylists(playlists: List<UserPlaylist>) =
+        safeDbUnit("saveAllPlaylists") { dao.replaceAllPlaylists(playlists.map(UserPlaylistEntity::fromDomain)) }
 
-    suspend fun upsertPlaylist(playlist: UserPlaylist) {
-        runCatching { dao.upsertPlaylist(UserPlaylistEntity.fromDomain(playlist)) }
-            .onFailure { WalkmanDiagnostics.log("ROOM", "upsertPlaylist failed: ${it.message}") }
-    }
+    suspend fun upsertPlaylist(playlist: UserPlaylist) =
+        safeDbUnit("upsertPlaylist") { dao.upsertPlaylist(UserPlaylistEntity.fromDomain(playlist)) }
 
-    suspend fun deletePlaylist(playlistId: String) {
-        runCatching { dao.deletePlaylist(playlistId) }
-            .onFailure { WalkmanDiagnostics.log("ROOM", "deletePlaylist failed: ${it.message}") }
-    }
+    suspend fun deletePlaylist(playlistId: String) =
+        safeDbUnit("deletePlaylist") { dao.deletePlaylist(playlistId) }
 
     suspend fun getAllBookmarks(): List<TrackBookmark> =
-        runCatching { dao.getAllBookmarks().map { it.toDomain() } }
-            .onFailure { WalkmanDiagnostics.log("ROOM", "getAllBookmarks failed: ${it.message}") }
-            .getOrDefault(emptyList())
+        safeDbCall("getAllBookmarks", emptyList()) { dao.getAllBookmarks().map { it.toDomain() } }
 
-    suspend fun saveAllBookmarks(bookmarks: List<TrackBookmark>) {
-        runCatching { dao.replaceAllBookmarks(bookmarks.map(TrackBookmarkEntity::fromDomain)) }
-            .onFailure { WalkmanDiagnostics.log("ROOM", "saveAllBookmarks failed: ${it.message}") }
-    }
+    suspend fun saveAllBookmarks(bookmarks: List<TrackBookmark>) =
+        safeDbUnit("saveAllBookmarks") { dao.replaceAllBookmarks(bookmarks.map(TrackBookmarkEntity::fromDomain)) }
 
-    suspend fun upsertBookmark(bookmark: TrackBookmark) {
-        runCatching { dao.upsertBookmark(TrackBookmarkEntity.fromDomain(bookmark)) }
-            .onFailure { WalkmanDiagnostics.log("ROOM", "upsertBookmark failed: ${it.message}") }
-    }
+    suspend fun upsertBookmark(bookmark: TrackBookmark) =
+        safeDbUnit("upsertBookmark") { dao.upsertBookmark(TrackBookmarkEntity.fromDomain(bookmark)) }
 
-    suspend fun deleteBookmark(bookmarkId: String) {
-        runCatching { dao.deleteBookmark(bookmarkId) }
-            .onFailure { WalkmanDiagnostics.log("ROOM", "deleteBookmark failed: ${it.message}") }
-    }
+    suspend fun deleteBookmark(bookmarkId: String) =
+        safeDbUnit("deleteBookmark") { dao.deleteBookmark(bookmarkId) }
 
     suspend fun getAllTagOverrides(): Map<String, TrackTagOverride> =
-        runCatching { dao.getAllTagOverrides().associate { it.trackId to it.toDomain() } }
-            .onFailure { WalkmanDiagnostics.log("ROOM", "getAllTagOverrides failed: ${it.message}") }
-            .getOrDefault(emptyMap())
+        safeDbCall("getAllTagOverrides", emptyMap()) { dao.getAllTagOverrides().associate { it.trackId to it.toDomain() } }
 
-    suspend fun saveTagOverride(override: TrackTagOverride) {
-        runCatching { dao.upsertTagOverride(TrackTagOverrideEntity.fromDomain(override)) }
-            .onFailure { WalkmanDiagnostics.log("ROOM", "saveTagOverride failed: ${it.message}") }
-    }
+    suspend fun saveTagOverride(override: TrackTagOverride) =
+        safeDbUnit("saveTagOverride") { dao.upsertTagOverride(TrackTagOverrideEntity.fromDomain(override)) }
 
-    suspend fun clearTagOverride(trackId: String) {
-        runCatching { dao.deleteTagOverride(trackId) }
-            .onFailure { WalkmanDiagnostics.log("ROOM", "clearTagOverride failed: ${it.message}") }
-    }
+    suspend fun clearTagOverride(trackId: String) =
+        safeDbUnit("clearTagOverride") { dao.deleteTagOverride(trackId) }
 
     suspend fun getAllPlayStats(): Map<String, TrackPlayStat> =
-        runCatching { dao.getAllPlayStats().associate { it.trackId to it.toDomain() } }
-            .onFailure { WalkmanDiagnostics.log("ROOM", "getAllPlayStats failed: ${it.message}") }
-            .getOrDefault(emptyMap())
+        safeDbCall("getAllPlayStats", emptyMap()) { dao.getAllPlayStats().associate { it.trackId to it.toDomain() } }
 
     suspend fun recordTrackPlayStat(
         trackId: String,
         incrementPlay: Boolean,
         addListenedMs: Long
     ): TrackPlayStat {
-        val prev = runCatching { dao.getPlayStat(trackId)?.toDomain() }.getOrNull()
+        val prev = safeDbCall("getPlayStat", null) { dao.getPlayStat(trackId)?.toDomain() }
             ?: TrackPlayStat(trackId = trackId)
         val updated = prev.copy(
             playCount = prev.playCount + if (incrementPlay) 1 else 0,
@@ -148,18 +143,15 @@ class WalkmanLibraryRepository(
                 prev.lastPlayedEpochMs
             }
         )
-        runCatching { dao.upsertPlayStat(TrackPlayStatEntity.fromDomain(updated)) }
-            .onFailure { WalkmanDiagnostics.log("ROOM", "recordTrackPlayStat failed: ${it.message}") }
+        safeDbUnit("recordTrackPlayStat") { dao.upsertPlayStat(TrackPlayStatEntity.fromDomain(updated)) }
         return updated
     }
 
     suspend fun getCachedLyrics(trackId: String): CachedLyricsEntity? =
-        runCatching { dao.getCachedLyrics(trackId) }
-            .onFailure { WalkmanDiagnostics.log("ROOM", "getCachedLyrics failed: ${it.message}") }
-            .getOrNull()
+        safeDbCall("getCachedLyrics", null) { dao.getCachedLyrics(trackId) }
 
-    suspend fun saveCachedLyrics(trackId: String, rawLrc: String, sourceLabel: String) {
-        runCatching {
+    suspend fun saveCachedLyrics(trackId: String, rawLrc: String, sourceLabel: String) =
+        safeDbUnit("saveCachedLyrics") {
             dao.upsertCachedLyrics(
                 CachedLyricsEntity(
                     trackId = trackId,
@@ -168,20 +160,17 @@ class WalkmanLibraryRepository(
                     fetchedAtEpochMs = System.currentTimeMillis()
                 )
             )
-        }.onFailure { WalkmanDiagnostics.log("ROOM", "saveCachedLyrics failed: ${it.message}") }
-    }
+        }
 
-    suspend fun clearCachedLyrics() {
-        runCatching { dao.clearCachedLyrics() }
-            .onFailure { WalkmanDiagnostics.log("ROOM", "clearCachedLyrics failed: ${it.message}") }
-    }
+    suspend fun clearCachedLyrics() =
+        safeDbUnit("clearCachedLyrics") { dao.clearCachedLyrics() }
 
-    suspend fun loadCachedTracks(context: Context): List<AudioTrack> {
-        return runCatching {
+    suspend fun loadCachedTracks(context: Context): List<AudioTrack> =
+        safeDbCall("loadCachedTracks", TrackIndexCache.loadCachedTracks(context)) {
             RealWaveformExtractor.ensureLoaded(context)
             val fromRoom = dao.getAllCachedTracks()
             if (fromRoom.isNotEmpty()) {
-                return@runCatching fromRoom.map { it.toDomain() }
+                return@safeDbCall fromRoom.map { it.toDomain() }
             }
             val legacy = TrackIndexCache.loadCachedTracks(context)
             if (legacy.isNotEmpty()) {
@@ -192,11 +181,10 @@ class WalkmanLibraryRepository(
                 WalkmanDiagnostics.log("ROOM", "Migrated ${legacy.size} tracks from binary cache -> SQLite FTS4")
             }
             legacy
-        }.getOrElse { TrackIndexCache.loadCachedTracks(context) }
-    }
+        }
 
-    suspend fun saveCachedTracks(tracks: List<AudioTrack>) {
-        try {
+    suspend fun saveCachedTracks(tracks: List<AudioTrack>) =
+        safeDbUnit("saveCachedTracks") {
             val entities = tracks
                 .asSequence()
                 .filter { !it.isCueChapter }
@@ -204,15 +192,14 @@ class WalkmanLibraryRepository(
                 .map { CachedTrackEntity.fromDomain(it) }
                 .toList()
             dao.replaceAllCachedTracks(entities)
-        } catch (_: Throwable) {}
-    }
+        }
 
     /**
      * Incrementally syncs Room cached tracks and FTS4 index by deleting only removed IDs
      * and upserting only added or modified track rows.
      */
-    suspend fun syncCachedTracksDelta(tracks: List<AudioTrack>) {
-        try {
+    suspend fun syncCachedTracksDelta(tracks: List<AudioTrack>) =
+        safeDbUnit("syncCachedTracksDelta") {
             val desired = tracks
                 .asSequence()
                 .filter { !it.isCueChapter }
@@ -234,14 +221,13 @@ class WalkmanLibraryRepository(
                     dao.upsertCachedTracks(chunk)
                 }
             }
-        } catch (_: Throwable) {}
-    }
+        }
 
     suspend fun patchCachedTrack(track: AudioTrack) {
         if (track.isCueChapter) return
-        try {
+        safeDbUnit("patchCachedTrack") {
             dao.upsertCachedTrack(CachedTrackEntity.fromDomain(track))
-        } catch (_: Throwable) {}
+        }
     }
 
     suspend fun searchCachedTracksFts(query: String): List<AudioTrack> {
@@ -251,33 +237,27 @@ class WalkmanLibraryRepository(
             .filter { it.length >= 2 }
         if (tokens.isEmpty()) return emptyList()
         val ftsExpr = tokens.joinToString(" AND ") { "$it*" }
-        return runCatching {
+        return safeDbCall("searchCachedTracksFts", emptyList()) {
             dao.searchCachedTracksFts(ftsExpr).map { it.toDomain() }
-        }.getOrDefault(emptyList())
+        }
     }
 
     suspend fun deleteCachedTracksByIds(trackIds: List<String>) {
         if (trackIds.isEmpty()) return
-        try {
+        safeDbUnit("deleteCachedTracksByIds") {
             trackIds.chunked(200).forEach { chunk ->
                 dao.deleteCachedTracksByIds(chunk)
             }
-        } catch (_: Throwable) {
         }
     }
 
-    suspend fun clearCachedTracks() {
-        try {
-            dao.clearCachedTracks()
-        } catch (_: Throwable) {
-        }
-    }
+    suspend fun clearCachedTracks() =
+        safeDbUnit("clearCachedTracks") { dao.clearCachedTracks() }
 
-    suspend fun restoreFromBackup(payload: WalkmanBackupPayload) {
-        runCatching {
+    suspend fun restoreFromBackup(payload: WalkmanBackupPayload) =
+        safeDbUnit("restoreFromBackup") {
             dao.replaceAllPlaylists(payload.playlists.map(UserPlaylistEntity::fromDomain))
             dao.replaceAllBookmarks(payload.bookmarks.map(TrackBookmarkEntity::fromDomain))
             dao.replaceAllTagOverrides(payload.tagOverrides.values.map(TrackTagOverrideEntity::fromDomain))
-        }.onFailure { WalkmanDiagnostics.log("ROOM", "restoreFromBackup failed: ${it.message}") }
-    }
+        }
 }

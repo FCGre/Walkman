@@ -1,0 +1,63 @@
+<?xml version="1.0" encoding="utf-8"?>
+<shortcuts xmlns:android="http://schemas.android.com/apk/res/android">
+    <shortcut
+        android:shortcutId="shortcut_resume"
+        android:enabled="true"
+        android:icon="@drawable/ic_walkman_notif_small"
+        android:shortcutShortLabel="@string/shortcut_resume_short"
+        android:shortcutLongLabel="@string/shortcut_resume_long">
+        <intent
+            android:action="com.example.walkman.SHORTCUT"
+            android:targetPackage="com.aistudio.kurodeck.vxqzmr"
+            android:targetClass="com.example.MainActivity">
+            <extra
+                android:name="walkman_shortcut_action"
+                android:value="RESUME" />
+        </intent>
+    </shortcut>
+    <shortcut
+        android:shortcutId="shortcut_hires"
+        android:enabled="true"
+        android:icon="@drawable/ic_walkman_notif_small"
+        android:shortcutShortLabel="@string/shortcut_hires_short"
+        android:shortcutLongLabel="@string/shortcut_hires_long">
+        <intent
+            android:action="com.example.walkman.SHORTCUT"
+            android:targetPackage="com.aistudio.kurodeck.vxqzmr"
+            android:targetClass="com.example.MainActivity">
+            <extra
+                android:name="walkman_shortcut_action"
+                android:value="HIRES" />
+        </intent>
+    </shortcut>
+    <shortcut
+        android:shortcutId="shortcut_radio"
+        android:enabled="true"
+        android:icon="@drawable/ic_walkman_notif_small"
+        android:shortcutShortLabel="@string/shortcut_radio_short"
+        android:shortcutLongLabel="@string/shortcut_radio_long">
+        <intent
+            android:action="com.example.walkman.SHORTCUT"
+            android:targetPackage="com.aistudio.kurodeck.vxqzmr"
+            android:targetClass="com.example.MainActivity">
+            <extra
+                android:name="walkman_shortcut_action"
+                android:value="SMART_RADIO" />
+        </intent>
+    </shortcut>
+    <shortcut
+        android:shortcutId="shortcut_dsp"
+        android:enabled="true"
+        android:icon="@drawable/ic_walkman_notif_small"
+        android:shortcutShortLabel="@string/shortcut_dsp_short"
+        android:shortcutLongLabel="@string/shortcut_dsp_long">
+        <intent
+            android:action="com.example.walkman.SHORTCUT"
+            android:targetPackage="com.aistudio.kurodeck.vxqzmr"
+            android:targetClass="com.example.MainActivity">
+            <extra
+                android:name="walkman_shortcut_action"
+                android:value="DSP_CORE" />
+        </intent>
+    </shortcut>
+</shortcuts>

@@ -67,6 +67,7 @@ import com.example.ui.components.CyberModalDialog
 import com.example.ui.components.CyberPanel
 import com.example.ui.components.CyberTacticalButton
 import com.example.ui.components.DspParametricAutoEqCard
+import com.example.ui.components.DspSlotsBar
 import com.example.ui.components.DspStereoCalibrationCard
 import com.example.ui.components.DspTonePrecisionCard
 import com.example.ui.components.DualStereoVuBar
@@ -126,6 +127,9 @@ fun DspConsoleScreen(
     onPitchChange: (Float) -> Unit,
     onResetFlat: () -> Unit,
     onOpenSettings: () -> Unit,
+    onSaveDspSlot: (String) -> Unit = {},
+    onLoadDspSlot: (String) -> Unit = {},
+    onClearDspSlot: (String) -> Unit = {},
     modifier: Modifier = Modifier
 ) {
     val haptics = rememberCyberHaptics()
@@ -213,6 +217,19 @@ fun DspConsoleScreen(
                 telemetryFlow = telemetryFlow,
                 pureDirectBypass = dspConfig.pureDirectBypass,
                 isPlaying = isPlaying
+            )
+
+            // Snapshot A/B Slot Switcher (instant compare between two full EQ/DSP configs)
+            val dspSlotA by AudioEngineBus.dspSlotA.collectAsStateWithLifecycle()
+            val dspSlotB by AudioEngineBus.dspSlotB.collectAsStateWithLifecycle()
+            val activeDspSlot by AudioEngineBus.activeDspSlot.collectAsStateWithLifecycle()
+            DspSlotsBar(
+                slotA = dspSlotA,
+                slotB = dspSlotB,
+                activeSlot = activeDspSlot,
+                onSaveSlot = onSaveDspSlot,
+                onLoadSlot = onLoadDspSlot,
+                onClearSlot = onClearDspSlot
             )
 
             val primaryEqColumn: @Composable () -> Unit = {

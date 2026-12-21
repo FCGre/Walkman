@@ -180,6 +180,42 @@ object AudioEngineBus {
         _ambientCoverColor.value = color
     }
 
+    private val _dspSlotA = MutableStateFlow<DspConfig?>(null)
+    val dspSlotA: StateFlow<DspConfig?> = _dspSlotA.asStateFlow()
+
+    private val _dspSlotB = MutableStateFlow<DspConfig?>(null)
+    val dspSlotB: StateFlow<DspConfig?> = _dspSlotB.asStateFlow()
+
+    private val _activeDspSlot = MutableStateFlow<String?>(null)
+    val activeDspSlot: StateFlow<String?> = _activeDspSlot.asStateFlow()
+
+    fun publishDspSlots(slotA: DspConfig?, slotB: DspConfig?, activeSlot: String? = _activeDspSlot.value) {
+        _dspSlotA.value = slotA
+        _dspSlotB.value = slotB
+        _activeDspSlot.value = activeSlot
+    }
+
+    fun setActiveDspSlot(slot: String?) {
+        _activeDspSlot.value = slot
+    }
+
+    private val _lyricFontScale = MutableStateFlow(1.0f)
+    val lyricFontScale: StateFlow<Float> = _lyricFontScale.asStateFlow()
+
+    private val _lyricHighContrast = MutableStateFlow(false)
+    val lyricHighContrast: StateFlow<Boolean> = _lyricHighContrast.asStateFlow()
+
+    fun setLyricFontScale(scale: Float) {
+        _lyricFontScale.value = scale.coerceIn(0.85f, 1.45f)
+    }
+
+    fun setLyricHighContrast(enabled: Boolean) {
+        _lyricHighContrast.value = enabled
+    }
+
+    @Volatile
+    var perTrackSpeedMap: Map<String, Float> = emptyMap()
+
     private val _abRawCompareActive = MutableStateFlow(false)
     val abRawCompareActive: StateFlow<Boolean> = _abRawCompareActive.asStateFlow()
 
