@@ -220,6 +220,9 @@ object AudioEngineBus {
     var perTrackPresetMap: Map<String, String> = emptyMap()
 
     @Volatile
+    var perAlbumPresetMap: Map<String, String> = emptyMap()
+
+    @Volatile
     var savedAbLoops: Map<String, Pair<Long, Long>> = emptyMap()
 
     private val _phaseCorrelation = MutableStateFlow(0f)

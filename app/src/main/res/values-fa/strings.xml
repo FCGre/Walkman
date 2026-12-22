@@ -494,4 +494,16 @@
     <string name="ab_save_loop_bookmark">ذخیره حلقه %1$s–%2$s به عنوان نشانک</string>
     <string name="sleep_custom_apply">تنظیم %d دقیقه</string>
     <string name="sleep_fade_curve_label">منحنی فید</string>
+    <string name="dsp_mid_side_title">تراز مید / ساید (M/S)</string>
+    <string name="dsp_bass_mono_title">مونو کردن بیس زیر ۱۲۰ هرتز</string>
+    <string name="dsp_bass_mono_sub">جمع کردن فرکانس‌های بم به مونو برای تمرکز و ایمیجینگ دقیق‌تر</string>
+    <string name="dsp_bind_preset_album">اتصال به آلبوم</string>
+    <string name="dsp_preset_bound_album">آلبوم متصل ✓</string>
+    <string name="dsp_reset_flat_done">تنظیمات DSP به حالت فلت بازنشانی شد</string>
+    <string name="queue_save_as_playlist">ذخیره به عنوان پلی‌لیست</string>
+    <string name="queue_save_playlist_title">ذخیره صف به عنوان پلی‌لیست</string>
+    <string name="settings_btn_overrides">مدیریت تنظیمات اختصاصی آهنگ‌ها</string>
+    <string name="overrides_mgr_title">تنظیمات اختصاصی آهنگ‌ها</string>
+    <string name="overrides_mgr_empty">هیچ سرعت، پریست یا حلقه A-B ذخیره‌شده‌ای وجود ندارد.</string>
+    <string name="overrides_mgr_clear_all">پاک‌سازی همه</string>
 </resources>

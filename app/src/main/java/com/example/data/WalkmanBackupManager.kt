@@ -29,10 +29,12 @@ data class WalkmanBackupPayload(
     val activeDspSlot: String? = null,
     val perTrackSpeedMap: Map<String, Float> = emptyMap(),
     val perTrackPresetMap: Map<String, String> = emptyMap(),
+    val perAlbumPresetMap: Map<String, String> = emptyMap(),
     val lyricFontScale: Float = 1.0f,
     val lyricHighContrast: Boolean = false,
     val savedAbLoops: Map<String, Pair<Long, Long>> = emptyMap(),
-    val sleepFadeCurveId: String = "log"
+    val sleepFadeCurveId: String = "log",
+    val recentlyPlayedIds: List<String> = emptyList()
 )
 
 /**
@@ -42,7 +44,7 @@ data class WalkmanBackupPayload(
  */
 object WalkmanBackupManager {
 
-    private const val BACKUP_FORMAT_VERSION = 3
+    private const val BACKUP_FORMAT_VERSION = 4
 
     fun serialize(payload: WalkmanBackupPayload): String {
         val root = JSONObject()
@@ -82,6 +84,8 @@ object WalkmanBackupManager {
             put("loudnessContourEnabled", d.loudnessContourEnabled)
             put("deEsserAmount", d.deEsserAmount.toDouble())
             put("subSonicFilterEnabled", d.subSonicFilterEnabled)
+            put("bassMonoEnabled", d.bassMonoEnabled)
+            put("midSideBalance", d.midSideBalance.toDouble())
             put("parametricBands", JSONArray().apply {
                 d.parametricBands.forEach { b ->
                     put(JSONObject().apply {
@@ -170,10 +174,12 @@ object WalkmanBackupManager {
         }
         root.put("perTrackSpeedMap", JSONObject(KuroDeckPreferences.serializeSpeedMap(payload.perTrackSpeedMap)))
         root.put("perTrackPresetMap", JSONObject(KuroDeckPreferences.serializeStringMap(payload.perTrackPresetMap)))
+        root.put("perAlbumPresetMap", JSONObject(KuroDeckPreferences.serializeStringMap(payload.perAlbumPresetMap)))
         root.put("lyricFontScale", payload.lyricFontScale.coerceIn(0.85f, 1.45f).toDouble())
         root.put("lyricHighContrast", payload.lyricHighContrast)
         root.put("savedAbLoops", JSONObject(KuroDeckPreferences.serializeAbLoops(payload.savedAbLoops)))
         root.put("sleepFadeCurveId", payload.sleepFadeCurveId)
+        root.put("recentlyPlayedIds", JSONArray(payload.recentlyPlayedIds.take(25)))
 
         return root.toString(2)
     }
@@ -244,7 +250,9 @@ object WalkmanBackupManager {
             replayGainMode = com.example.model.ReplayGainMode.fromId(dspObj.optString("replayGainMode", "auto")),
             loudnessContourEnabled = dspObj.optBoolean("loudnessContourEnabled", false),
             deEsserAmount = dspObj.optDouble("deEsserAmount", 0.0).toFloat().coerceIn(0f, 1f),
-            subSonicFilterEnabled = dspObj.optBoolean("subSonicFilterEnabled", false)
+            subSonicFilterEnabled = dspObj.optBoolean("subSonicFilterEnabled", false),
+            bassMonoEnabled = dspObj.optBoolean("bassMonoEnabled", false),
+            midSideBalance = dspObj.optDouble("midSideBalance", 0.0).toFloat().coerceIn(-1f, 1f)
         )
 
         val setObj = root.optJSONObject("settings") ?: JSONObject()
@@ -325,10 +333,12 @@ object WalkmanBackupManager {
         val activeSlot = root.optString("activeDspSlot", "").takeIf { it == "A" || it == "B" }
         val speedMap = root.optJSONObject("perTrackSpeedMap")?.let { KuroDeckPreferences.deserializeSpeedMap(it.toString()) }.orEmpty()
         val presetMap = root.optJSONObject("perTrackPresetMap")?.let { KuroDeckPreferences.deserializeStringMap(it.toString()) }.orEmpty()
+        val albumPresetMap = root.optJSONObject("perAlbumPresetMap")?.let { KuroDeckPreferences.deserializeStringMap(it.toString()) }.orEmpty()
         val fontScale = root.optDouble("lyricFontScale", 1.0).toFloat().coerceIn(0.85f, 1.45f)
         val highContrast = root.optBoolean("lyricHighContrast", false)
         val abLoops = root.optJSONObject("savedAbLoops")?.let { KuroDeckPreferences.deserializeAbLoops(it.toString()) }.orEmpty()
         val sleepCurve = root.optString("sleepFadeCurveId", "log").ifBlank { "log" }
+        val recentIds = readStringList(root.optJSONArray("recentlyPlayedIds")).take(25)
 
         WalkmanBackupPayload(
             version = root.optInt("formatVersion", BACKUP_FORMAT_VERSION),
@@ -348,10 +358,12 @@ object WalkmanBackupManager {
             activeDspSlot = activeSlot,
             perTrackSpeedMap = speedMap,
             perTrackPresetMap = presetMap,
+            perAlbumPresetMap = albumPresetMap,
             lyricFontScale = fontScale,
             lyricHighContrast = highContrast,
             savedAbLoops = abLoops,
-            sleepFadeCurveId = sleepCurve
+            sleepFadeCurveId = sleepCurve,
+            recentlyPlayedIds = recentIds
         )
     }.getOrNull()
 

@@ -1201,6 +1201,21 @@ private fun NeoPlayerApp(
                         onResetAllSettings = viewModel::resetAllSettings,
                         onSelectPersianFontStyle = viewModel::setPersianFontStyle,
                         onRefreshBluetoothBattery = viewModel::refreshBluetoothBattery,
+                        overrideSummaryItems = remember(
+                            uiState.tracks,
+                            uiState.trackOverridesVersion
+                        ) {
+                            val titleById = uiState.tracks.associate { it.id to it.title }
+                            com.example.ui.components.buildOverrideSummaryItems(
+                                titleById = { id -> titleById[id] ?: id },
+                                speedMap = com.example.audio.AudioEngineBus.perTrackSpeedMap,
+                                trackPresetMap = com.example.audio.AudioEngineBus.perTrackPresetMap,
+                                albumPresetMap = com.example.audio.AudioEngineBus.perAlbumPresetMap,
+                                savedLoops = com.example.audio.AudioEngineBus.savedAbLoops
+                            )
+                        },
+                        onRemoveOverrideItem = viewModel::removeTrackOverrideItem,
+                        onClearAllOverrides = viewModel::clearAllTrackOverrides,
                         onDismiss = overlayState::dismissOverlay
                     )
                 }
@@ -1744,6 +1759,8 @@ private fun NeoTabContent(
                 isPlaying = uiState.isPlaying,
                 onChannelBalanceChange = viewModel::updateChannelBalance,
                 onToggleMonoDownmix = viewModel::toggleMonoDownmix,
+                onToggleBassMono = viewModel::toggleBassMono,
+                onMidSideBalanceChange = viewModel::updateMidSideBalance,
                 onToggleParametricEq = viewModel::toggleParametricEq,
                 onSelectAutoEqProfile = viewModel::selectAutoEqProfile,
                 onUpdateParametricBand = viewModel::updateParametricBand,
@@ -1772,15 +1789,26 @@ private fun NeoTabContent(
                 onSpeedChange = viewModel::updateSpeed,
                 onPitchChange = viewModel::updatePitch,
                 onResetFlat = viewModel::resetDspFlat,
+                resetDspUndoAvailable = uiState.resetDspUndoAvailable,
+                onUndoResetFlat = viewModel::undoResetDspFlat,
                 onOpenSettings = onOpenSettings,
                 onSaveDspSlot = viewModel::saveDspSlot,
                 onLoadDspSlot = viewModel::loadDspSlot,
                 onClearDspSlot = viewModel::clearDspSlot,
                 hasActiveTrackForBind = uiState.currentTrack != null,
-                isCurrentPresetBoundToTrack = uiState.currentTrack?.id?.let {
-                    com.example.audio.AudioEngineBus.perTrackPresetMap[it] == dspConfig.eqPresetId
-                } == true,
+                isCurrentPresetBoundToTrack = remember(uiState.currentTrack?.id, dspConfig.eqPresetId, uiState.trackOverridesVersion) {
+                    uiState.currentTrack?.id?.let {
+                        com.example.audio.AudioEngineBus.perTrackPresetMap[it] == dspConfig.eqPresetId
+                    } == true
+                },
                 onBindPresetToTrack = viewModel::bindCurrentPresetToCurrentTrack,
+                hasActiveAlbumForBind = !uiState.currentTrack?.album.isNullOrBlank(),
+                isCurrentPresetBoundToAlbum = remember(uiState.currentTrack?.album, dspConfig.eqPresetId, uiState.trackOverridesVersion) {
+                    uiState.currentTrack?.album?.trim()?.lowercase()?.let {
+                        it.isNotEmpty() && com.example.audio.AudioEngineBus.perAlbumPresetMap[it] == dspConfig.eqPresetId
+                    } == true
+                },
+                onBindPresetToAlbum = viewModel::bindCurrentPresetToCurrentAlbum,
                 modifier = Modifier.padding(bottom = nonDeckBottomPad)
             )
 
@@ -1812,6 +1840,7 @@ private fun NeoTabContent(
                     clearedQueueCount = uiState.clearedQueueCount,
                     onClearQueue = viewModel::clearQueueKeepCurrent,
                     onRestoreClearedQueue = viewModel::restoreClearedQueue,
+                    onSaveQueueAsPlaylist = viewModel::saveQueueAsPlaylist,
                     modifier = Modifier.padding(bottom = nonDeckBottomPad)
                 )
             }

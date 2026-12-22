@@ -100,6 +100,8 @@ fun DspConsoleScreen(
     isPlaying: Boolean,
     onChannelBalanceChange: (Float) -> Unit,
     onToggleMonoDownmix: () -> Unit,
+    onToggleBassMono: () -> Unit = {},
+    onMidSideBalanceChange: (Float) -> Unit = {},
     onToggleParametricEq: () -> Unit,
     onSelectAutoEqProfile: (AutoEqProfile) -> Unit,
     onUpdateParametricBand: (Int, ParametricBand) -> Unit,
@@ -128,6 +130,8 @@ fun DspConsoleScreen(
     onSpeedChange: (Float) -> Unit,
     onPitchChange: (Float) -> Unit,
     onResetFlat: () -> Unit,
+    resetDspUndoAvailable: Boolean = false,
+    onUndoResetFlat: () -> Unit = {},
     onOpenSettings: () -> Unit,
     onSaveDspSlot: (String) -> Unit = {},
     onLoadDspSlot: (String) -> Unit = {},
@@ -135,6 +139,9 @@ fun DspConsoleScreen(
     isCurrentPresetBoundToTrack: Boolean = false,
     hasActiveTrackForBind: Boolean = false,
     onBindPresetToTrack: () -> Unit = {},
+    hasActiveAlbumForBind: Boolean = false,
+    isCurrentPresetBoundToAlbum: Boolean = false,
+    onBindPresetToAlbum: () -> Unit = {},
     modifier: Modifier = Modifier
 ) {
     val haptics = rememberCyberHaptics()
@@ -214,6 +221,44 @@ fun DspConsoleScreen(
                         tint = NeonCyan,
                         modifier = Modifier.padding(horizontal = 10.dp)
                     )
+                }
+            }
+
+            if (resetDspUndoAvailable) {
+                CyberPanel(
+                    modifier = Modifier.fillMaxWidth(),
+                    borderColor = CyberYellow,
+                    cutSize = 7.dp
+                ) {
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(horizontal = 12.dp, vertical = 4.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(8.dp)
+                    ) {
+                        Text(
+                            text = stringResource(R.string.dsp_reset_flat_done),
+                            style = MaterialTheme.typography.bodySmall,
+                            color = BoneWhite,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                            modifier = Modifier.weight(1f)
+                        )
+                        TextButton(
+                            onClick = {
+                                haptics.confirm()
+                                onUndoResetFlat()
+                            },
+                            modifier = Modifier.testTag("dsp_undo_reset_button")
+                        ) {
+                            Text(
+                                text = stringResource(R.string.undo_action),
+                                style = MaterialTheme.typography.labelMedium,
+                                color = CyberYellow
+                            )
+                        }
+                    }
                 }
             }
 
@@ -456,6 +501,39 @@ fun DspConsoleScreen(
                             }
                         }
 
+                        if (hasActiveAlbumForBind) {
+                            Row(
+                                modifier = Modifier
+                                    .height(36.dp)
+                                    .clip(actionShape)
+                                    .background(if (isCurrentPresetBoundToAlbum) SignalGreen.copy(alpha = 0.22f) else PanelElevated)
+                                    .border(
+                                        1.dp,
+                                        if (isCurrentPresetBoundToAlbum) SignalGreen else CyberYellow.copy(alpha = 0.65f),
+                                        actionShape
+                                    )
+                                    .clickable {
+                                        haptics.heavyToggle()
+                                        onBindPresetToAlbum()
+                                    }
+                                    .padding(horizontal = 10.dp)
+                                    .testTag("dsp_bind_preset_album_button"),
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(4.dp)
+                            ) {
+                                Text(
+                                    text = stringResource(
+                                        if (isCurrentPresetBoundToAlbum) R.string.dsp_preset_bound_album
+                                        else R.string.dsp_bind_preset_album
+                                    ),
+                                    style = MaterialTheme.typography.labelSmall,
+                                    color = if (isCurrentPresetBoundToAlbum) SignalGreen else CyberYellow,
+                                    maxLines = 1,
+                                    softWrap = false
+                                )
+                            }
+                        }
+
                         // Export Current EQ Curve as AutoEQ .TXT
                         Row(
                             modifier = Modifier
@@ -554,7 +632,9 @@ fun DspConsoleScreen(
             DspStereoCalibrationCard(
                 dspConfig = dspConfig,
                 onBalanceChange = onChannelBalanceChange,
-                onToggleMonoDownmix = onToggleMonoDownmix
+                onToggleMonoDownmix = onToggleMonoDownmix,
+                onToggleBassMono = onToggleBassMono,
+                onMidSideBalanceChange = onMidSideBalanceChange
             )
 
             // ReplayGain Mode (TRACK / ALBUM / AUTO), Loudness Contour, Sub-Sonic 20 Hz HPF & De-Esser

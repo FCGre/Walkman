@@ -47,21 +47,20 @@ object TrackTagOverrideHelper {
         trackId: String,
         sourceUriString: String
     ): String? = withContext(Dispatchers.IO) {
-        runCatching {
+        try {
             val sourceUri = sourceUriString.toUri()
             val bytes = when (sourceUri.scheme?.lowercase()) {
                 "file" -> sourceUri.path?.let { File(it) }?.takeIf { it.exists() }?.readBytes()
                 "http", "https" -> {
-                    val downloaded = OnlineMetadataFetcher.downloadCoverToLocal(context, sourceUriString, trackId)
-                    return@runCatching downloaded
+                    return@withContext OnlineMetadataFetcher.downloadCoverToLocal(context, sourceUriString, trackId)
                 }
                 else -> context.contentResolver.openInputStream(sourceUri)?.use { it.readBytes() }
-            } ?: return@runCatching null
-            if (bytes.isEmpty()) return@runCatching null
+            } ?: return@withContext null
+            if (bytes.isEmpty()) return@withContext null
 
             val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }
             BitmapFactory.decodeByteArray(bytes, 0, bytes.size, bounds)
-            if (bounds.outWidth <= 0 || bounds.outHeight <= 0) return@runCatching null
+            if (bounds.outWidth <= 0 || bounds.outHeight <= 0) return@withContext null
 
             var sampleSize = 1
             val maxDim = maxOf(bounds.outWidth, bounds.outHeight)
@@ -73,7 +72,7 @@ object TrackTagOverrideHelper {
                 inPreferredConfig = Bitmap.Config.ARGB_8888
             }
             val decoded = BitmapFactory.decodeByteArray(bytes, 0, bytes.size, decodeOpts)
-                ?: return@runCatching null
+                ?: return@withContext null
 
             val coversDir = File(context.filesDir, COVERS_DIR_NAME).apply { mkdirs() }
             val prefix = "cover_${trackId.hashCode()}_"
@@ -97,14 +96,22 @@ object TrackTagOverrideHelper {
             }
             scaled.recycle()
             Uri.fromFile(outFile).toString()
-        }.getOrNull()
+        } catch (ce: kotlinx.coroutines.CancellationException) {
+            throw ce
+        } catch (_: Exception) {
+            null
+        }
     }
 
     suspend fun deleteCustomCoversForTrack(context: Context, trackId: String) = withContext(Dispatchers.IO) {
-        runCatching {
+        try {
             val coversDir = File(context.filesDir, COVERS_DIR_NAME)
             val prefix = "cover_${trackId.hashCode()}_"
             coversDir.listFiles()?.filter { it.name.startsWith(prefix) }?.forEach { it.delete() }
+        } catch (ce: kotlinx.coroutines.CancellationException) {
+            throw ce
+        } catch (_: Exception) {
+            // Ignore cleanup failure for missing cover files
         }
     }
 }

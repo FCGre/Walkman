@@ -142,6 +142,11 @@ class CyberDspAudioProcessor(
     // 5 Hz DC-offset blocker + optional 20 Hz Butterworth sub-sonic rumble HPF (NaN/Inf guarded)
     private val dcAndSubSonic = DcBlockerAndSubSonicStage(48_000)
 
+    // Bass Mono (< 120 Hz Side HPF) + Mid/Side tilt stage (NaN/Inf guarded)
+    private val bassMonoMidSide = BassMonoAndMidSideStage(48_000)
+    private val bassMonoOut = FloatArray(2)
+    private var currentMidSideBalance = 0f
+
     // 2x oversampling previous-sample history for anti-aliased tape warmth saturation
     private var prevWarmthInL = 0f
     private var prevWarmthInR = 0f
@@ -415,6 +420,8 @@ class CyberDspAudioProcessor(
         val targetExciter = if (bypass) 0f else config.subBassExciter.coerceIn(0f, 1f)
         val sideShelfActive = !bypass && abs(config.sideHighShelfDb) > 0.05f
         val targetBalance = if (bypass) 0f else config.channelBalance.coerceIn(-1f, 1f)
+        val bassMonoOn = !bypass && config.bassMonoEnabled
+        val targetMidSide = if (bypass) 0f else config.midSideBalance.coerceIn(-1f, 1f)
         val monoDownmix = !bypass && config.monoDownmix
         val targetFineVol = config.fineVolumeGain.coerceIn(0.05f, 1f)
         val crossfeed = if (bypass) 0f else config.crossfeedAmount.coerceIn(0f, 1f)
@@ -540,6 +547,7 @@ class CyberDspAudioProcessor(
             currentWarmth += (targetWarmth - currentWarmth) * rampStep
             currentSubBassExciter += (targetExciter - currentSubBassExciter) * rampStep
             currentBalance += (targetBalance - currentBalance) * rampStep
+            currentMidSideBalance += (targetMidSide - currentMidSideBalance) * rampStep
             currentFineVolume += (targetFineVol - currentFineVolume) * rampStep
             currentSleepFade += (targetSleepFade - currentSleepFade) * 0.004f
             currentCrossfade += (targetCrossfade - currentCrossfade) * 0.006f
@@ -580,6 +588,12 @@ class CyberDspAudioProcessor(
                         }
                         l = mid + side
                         r = mid - side
+                    }
+
+                    if (bassMonoOn || abs(currentMidSideBalance) > 0.005f) {
+                        bassMonoMidSide.processStereo(l, r, bassMonoOn, currentMidSideBalance, bassMonoOut)
+                        l = bassMonoOut[0]
+                        r = bassMonoOut[1]
                     }
                 }
 
@@ -1442,6 +1456,9 @@ class CyberDspAudioProcessor(
         ditherErrR2 = 0f
         dcAndSubSonic.configure(outputSampleRate)
         dcAndSubSonic.reset()
+        bassMonoMidSide.configure(outputSampleRate)
+        bassMonoMidSide.reset()
+        currentMidSideBalance = 0f
         prevWarmthInL = 0f
         prevWarmthInR = 0f
         exciterLpL = 0f

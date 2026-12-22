@@ -179,6 +179,9 @@ fun SettingsScreen(
     replayGainScanProgressFlow: StateFlow<com.example.viewmodel.ReplayGainScanProgress>? = null,
     onStartReplayGainScan: () -> Unit = {},
     onCancelReplayGainScan: () -> Unit = {},
+    overrideSummaryItems: List<com.example.ui.components.TrackOverrideSummaryItem> = emptyList(),
+    onRemoveOverrideItem: (com.example.ui.components.TrackOverrideSummaryItem) -> Unit = {},
+    onClearAllOverrides: () -> Unit = {},
     onDismiss: () -> Unit,
     modifier: Modifier = Modifier
 ) {
@@ -189,6 +192,7 @@ fun SettingsScreen(
     var showResetConfirm by remember { mutableStateOf(false) }
     var showAutoBackupDialog by remember { mutableStateOf(false) }
     var showServiceLogDialog by remember { mutableStateOf(false) }
+    var showOverridesDialog by remember { mutableStateOf(false) }
     var settingsQuery by remember { mutableStateOf("") }
     var crashReportText by remember { mutableStateOf(WalkmanCrashReporter.readLastCrash(context)) }
     val persianFontStyle by AudioEngineBus.persianFontStyle.collectAsStateWithLifecycle()
@@ -1055,6 +1059,29 @@ fun SettingsScreen(
                                 }
                             }
 
+                            CyberTacticalButton(
+                                onClick = {
+                                    haptics.click()
+                                    showOverridesDialog = true
+                                },
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .height(40.dp),
+                                containerColor = PanelElevated,
+                                borderColor = CyberYellow.copy(alpha = 0.65f),
+                                cutSize = 6.dp,
+                                enableDefaultHaptic = false,
+                                testTag = "settings_overrides_mgr_button"
+                            ) {
+                                Text(
+                                    text = "${stringResource(R.string.settings_btn_overrides)} (${overrideSummaryItems.size})",
+                                    style = MaterialTheme.typography.labelSmall,
+                                    color = CyberYellow,
+                                    maxLines = 1,
+                                    softWrap = false
+                                )
+                            }
+
                             Row(
                                 modifier = Modifier.fillMaxWidth(),
                                 horizontalArrangement = Arrangement.spacedBy(6.dp)
@@ -1402,6 +1429,15 @@ fun SettingsScreen(
     if (showServiceLogDialog) {
         com.example.ui.components.ServiceLifecycleLogDialog(
             onDismiss = { showServiceLogDialog = false }
+        )
+    }
+
+    if (showOverridesDialog) {
+        com.example.ui.components.TrackOverridesManagerDialog(
+            itemsList = overrideSummaryItems,
+            onRemoveItem = onRemoveOverrideItem,
+            onClearAll = onClearAllOverrides,
+            onDismiss = { showOverridesDialog = false }
         )
     }
 }

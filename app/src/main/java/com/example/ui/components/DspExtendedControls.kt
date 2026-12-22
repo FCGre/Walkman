@@ -285,6 +285,8 @@ fun DspStereoCalibrationCard(
     dspConfig: DspConfig,
     onBalanceChange: (Float) -> Unit,
     onToggleMonoDownmix: () -> Unit,
+    onToggleBassMono: () -> Unit = {},
+    onMidSideBalanceChange: (Float) -> Unit = {},
     modifier: Modifier = Modifier
 ) {
     val haptics = rememberCyberHaptics()
@@ -295,12 +297,18 @@ fun DspStereoCalibrationCard(
         balPct < 0 -> "L ${abs(balPct)}%"
         else -> "R $balPct%"
     }
+    val msPct = (dspConfig.midSideBalance * 100f).roundToInt()
+    val msLabel = when {
+        msPct == 0 -> "NEUTRAL"
+        msPct < 0 -> "MID ${abs(msPct)}%"
+        else -> "SIDE $msPct%"
+    }
 
     CyberPanel(
         modifier = modifier
             .fillMaxWidth()
             .alpha(dimAlpha),
-        borderColor = if ((balPct != 0 || dspConfig.monoDownmix) && !dspConfig.pureDirectBypass) {
+        borderColor = if ((balPct != 0 || msPct != 0 || dspConfig.monoDownmix || dspConfig.bassMonoEnabled) && !dspConfig.pureDirectBypass) {
             CyberYellow.copy(alpha = 0.65f)
         } else {
             SteelBorder
@@ -368,6 +376,77 @@ fun DspStereoCalibrationCard(
                         thumbColor = CyberYellow,
                         activeTrackColor = CyberYellow,
                         inactiveTrackColor = SteelBorder
+                    )
+                )
+            }
+
+            Column(modifier = Modifier.fillMaxWidth()) {
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Text(
+                        text = stringResource(R.string.dsp_mid_side_title),
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = BoneWhite
+                    )
+                    Text(
+                        text = msLabel,
+                        style = MaterialTheme.typography.labelMedium,
+                        color = if (msPct == 0) NeonCyan else CyberYellow,
+                        maxLines = 1,
+                        softWrap = false
+                    )
+                }
+                WalkmanSlider(
+                    value = dspConfig.midSideBalance,
+                    onValueChange = onMidSideBalanceChange,
+                    valueRange = -1f..1f,
+                    enabled = !dspConfig.pureDirectBypass && !dspConfig.monoDownmix,
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .testTag("dsp_mid_side_slider"),
+                    colors = SliderDefaults.colors(
+                        thumbColor = NeonCyan,
+                        activeTrackColor = NeonCyan,
+                        inactiveTrackColor = SteelBorder
+                    )
+                )
+            }
+
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(10.dp),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Column(modifier = Modifier.weight(1f)) {
+                    Text(
+                        text = stringResource(R.string.dsp_bass_mono_title),
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = BoneWhite,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis
+                    )
+                    Text(
+                        text = stringResource(R.string.dsp_bass_mono_sub),
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MutedSteel,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis
+                    )
+                }
+                Switch(
+                    checked = dspConfig.bassMonoEnabled,
+                    onCheckedChange = {
+                        haptics.heavyToggle()
+                        onToggleBassMono()
+                    },
+                    enabled = !dspConfig.pureDirectBypass && !dspConfig.monoDownmix,
+                    modifier = Modifier.testTag("dsp_bass_mono_switch"),
+                    colors = SwitchDefaults.colors(
+                        checkedThumbColor = VoidBlack,
+                        checkedTrackColor = NeonCyan
                     )
                 )
             }

@@ -75,7 +75,9 @@ data class DspConfig(
     val replayGainMode: ReplayGainMode = ReplayGainMode.AUTO,
     val loudnessContourEnabled: Boolean = false, // Fletcher-Munson dynamic compensation at low volume
     val deEsserAmount: Float = 0.0f,         // 0.0..1.0 dynamic 6.5 kHz sibilance controller
-    val subSonicFilterEnabled: Boolean = false // 20 Hz 2nd-order Butterworth rumble HPF
+    val subSonicFilterEnabled: Boolean = false, // 20 Hz 2nd-order Butterworth rumble HPF
+    val bassMonoEnabled: Boolean = false,    // Mono < 120 Hz Side HPF for tight centered low-end
+    val midSideBalance: Float = 0.0f         // -1.0 (Mid Focus) .. 0.0 (Neutral) .. +1.0 (Side Air)
 ) {
     companion object {
         val EQ_FREQUENCIES_HZ = listOf(31, 62, 125, 250, 500, 1000, 2000, 4000, 8000, 16000)

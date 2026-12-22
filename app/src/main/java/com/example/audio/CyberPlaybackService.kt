@@ -91,7 +91,7 @@ class CyberPlaybackService : MediaSessionService() {
             if (item.localConfiguration != null) return item
             val resolvedUri = item.requestMetadata.mediaUri
                 ?: item.requestMetadata.extras?.getString(EXTRA_MEDIA_URI)?.let { raw ->
-                    runCatching { raw.toUri() }.getOrNull()
+                    try { raw.toUri() } catch (_: Exception) { null }
                 }
             return if (resolvedUri != null) {
                 item.buildUpon()
@@ -433,27 +433,30 @@ class CyberPlaybackService : MediaSessionService() {
             }
         }
 
-        runCatching {
+        try {
             setMediaNotificationProvider(buildWalkmanNotificationProvider())
-        }.onFailure { err ->
+        } catch (err: Exception) {
             Log.e(TAG, "Failed to install custom notification provider", err)
         }
 
-        mediaSession = runCatching {
+        mediaSession = try {
             MediaSession.Builder(this, player)
                 .setSessionActivity(sessionActivityPendingIntent)
                 .setBitmapLoader(CacheBitmapLoader(WalkmanBitmapLoader(this)))
                 .setCallback(sessionCallback)
                 .setMediaButtonPreferences(buildNotificationMediaButtons(player))
                 .build()
-        }.onFailure { err ->
+        } catch (err: Exception) {
             Log.e(TAG, "MediaSession init fallback", err)
-        }.getOrNull() ?: runCatching {
-            MediaSession.Builder(this, player)
-                .setSessionActivity(sessionActivityPendingIntent)
-                .setCallback(sessionCallback)
-                .build()
-        }.getOrNull()
+            try {
+                MediaSession.Builder(this, player)
+                    .setSessionActivity(sessionActivityPendingIntent)
+                    .setCallback(sessionCallback)
+                    .build()
+            } catch (_: Exception) {
+                null
+            }
+        }
     }
 
     private fun buildWalkmanNotificationProvider(): DefaultMediaNotificationProvider {
@@ -924,7 +927,7 @@ class CyberPlaybackService : MediaSessionService() {
     }
 
     private fun isBluetoothOutputConnected(): Boolean {
-        return runCatching {
+        return try {
             val audioManager = getSystemService(AUDIO_SERVICE) as? AudioManager ?: return false
             audioManager.getDevices(AudioManager.GET_DEVICES_OUTPUTS).any { dev ->
                 dev.type == AudioDeviceInfo.TYPE_BLUETOOTH_A2DP ||
@@ -932,11 +935,13 @@ class CyberPlaybackService : MediaSessionService() {
                     dev.type == AudioDeviceInfo.TYPE_BLE_SPEAKER ||
                     dev.type == AudioDeviceInfo.TYPE_BLUETOOTH_SCO
             }
-        }.getOrDefault(false)
+        } catch (_: Exception) {
+            false
+        }
     }
 
     private fun resolveUsbDacSupportedRates(): IntArray {
-        return runCatching {
+        return try {
             val audioManager = getSystemService(AUDIO_SERVICE) as? AudioManager ?: return IntArray(0)
             audioManager
                 .getDevices(AudioManager.GET_DEVICES_OUTPUTS)
@@ -950,7 +955,9 @@ class CyberPlaybackService : MediaSessionService() {
                 .distinct()
                 .sorted()
                 .toIntArray()
-        }.getOrDefault(IntArray(0))
+        } catch (_: Exception) {
+            IntArray(0)
+        }
     }
 
     /**
@@ -958,7 +965,7 @@ class CyberPlaybackService : MediaSessionService() {
      * AudioTrack avoids AudioFlinger resampling glitches across devices when no direct USB DAC is active.
      */
     private fun resolveNativeAudioTrackSampleRate(): Int {
-        return runCatching {
+        return try {
             val audioManager = getSystemService(AUDIO_SERVICE) as? AudioManager
             val propRate = audioManager
                 ?.getProperty(AudioManager.PROPERTY_OUTPUT_SAMPLE_RATE)
@@ -971,7 +978,9 @@ class CyberPlaybackService : MediaSessionService() {
                 candidate in 47000..49000 -> 48000
                 else -> 48000
             }
-        }.getOrDefault(48000)
+        } catch (_: Exception) {
+            48000
+        }
     }
 
     /**
@@ -979,7 +988,7 @@ class CyberPlaybackService : MediaSessionService() {
      * of the device's hardware burst size to prevent audio-thread reallocations and underruns.
      */
     private fun resolveAlignedDspBlockFrames(): Int {
-        return runCatching {
+        return try {
             val audioManager = getSystemService(AUDIO_SERVICE) as? AudioManager
             val framesPerBurst = audioManager
                 ?.getProperty(AudioManager.PROPERTY_OUTPUT_FRAMES_PER_BUFFER)
@@ -987,7 +996,9 @@ class CyberPlaybackService : MediaSessionService() {
                 ?.coerceIn(64, 2048)
                 ?: 256
             (framesPerBurst * 8).coerceIn(2048, 8192)
-        }.getOrDefault(2048)
+        } catch (_: Exception) {
+            2048
+        }
     }
 
     private fun mapMimeToCodec(mime: String?): String {

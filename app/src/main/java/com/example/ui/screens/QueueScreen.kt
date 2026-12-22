@@ -37,8 +37,10 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import androidx.compose.material3.OutlinedTextField
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -64,6 +66,7 @@ import com.example.model.AudioTrack
 import com.example.ui.components.AnimatedMiniEqBars
 import com.example.ui.components.CyberBadge
 import com.example.ui.components.CyberMarqueeText
+import com.example.ui.components.CyberModalDialog
 import com.example.ui.components.CyberPanel
 import com.example.ui.components.QueueHistorySection
 import com.example.ui.components.cyberCutShape
@@ -98,9 +101,12 @@ fun QueueScreen(
     clearedQueueCount: Int = 0,
     onClearQueue: () -> Unit = {},
     onRestoreClearedQueue: () -> Unit = {},
+    onSaveQueueAsPlaylist: (String) -> Unit = {},
     modifier: Modifier = Modifier
 ) {
     val activeIdx = queue.indexOfFirst { it.id == currentTrackId }
+    var showSavePlaylistDialog by remember { mutableStateOf(false) }
+    var savePlaylistName by remember { mutableStateOf("") }
 
     BoxWithConstraints(
         modifier = modifier.fillMaxSize(),
@@ -179,6 +185,23 @@ fun QueueScreen(
                             contentDescription = stringResource(R.string.cd_repeat),
                             tint = if (repeatMode != Player.REPEAT_MODE_OFF) CyberYellow else MutedSteel
                         )
+                    }
+                    if (queue.isNotEmpty()) {
+                        IconButton(
+                            onClick = {
+                                savePlaylistName = ""
+                                showSavePlaylistDialog = true
+                            },
+                            modifier = Modifier
+                                .size(48.dp)
+                                .testTag("queue_save_playlist_button")
+                        ) {
+                            Icon(
+                                imageVector = WalkmanIcons.PlaylistAdd,
+                                contentDescription = stringResource(R.string.queue_save_as_playlist),
+                                tint = NeonCyan
+                            )
+                        }
                     }
                     if (queue.size > 1) {
                         IconButton(
@@ -558,6 +581,49 @@ fun QueueScreen(
                     }
                 }
             }
+        }
+
+        if (showSavePlaylistDialog) {
+            CyberModalDialog(
+                onDismissRequest = { showSavePlaylistDialog = false },
+                accentColor = NeonCyan,
+                secondaryAccent = CyberYellow,
+                title = {
+                    Text(
+                        text = stringResource(R.string.queue_save_playlist_title),
+                        style = MaterialTheme.typography.titleMedium,
+                        color = NeonCyan
+                    )
+                },
+                content = {
+                    OutlinedTextField(
+                        value = savePlaylistName,
+                        onValueChange = { savePlaylistName = it },
+                        singleLine = true,
+                        label = { Text(stringResource(R.string.queue_save_as_playlist)) },
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .testTag("queue_save_playlist_input")
+                    )
+                },
+                confirmButton = {
+                    TextButton(
+                        enabled = savePlaylistName.isNotBlank(),
+                        onClick = {
+                            onSaveQueueAsPlaylist(savePlaylistName)
+                            showSavePlaylistDialog = false
+                        },
+                        modifier = Modifier.testTag("queue_save_playlist_confirm")
+                    ) {
+                        Text(stringResource(R.string.dsp_slot_save), color = CyberYellow)
+                    }
+                },
+                dismissButton = {
+                    TextButton(onClick = { showSavePlaylistDialog = false }) {
+                        Text(stringResource(R.string.dialog_cancel), color = MutedSteel)
+                    }
+                }
+            )
         }
     }
 }

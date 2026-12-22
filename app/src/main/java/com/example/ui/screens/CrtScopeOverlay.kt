@@ -83,7 +83,8 @@ import kotlin.math.max
 private enum class ScopeMode(val label: String) {
     WAVEFORM("WAVE"),
     VECTORSCOPE("M-S PHASE"),
-    LISSAJOUS("X-Y LISSAJOUS")
+    LISSAJOUS("X-Y LISSAJOUS"),
+    WATERFALL("WATERFALL")
 }
 
 private enum class ScopeGain(val label: String, val fixedMultiplier: Float?) {
@@ -332,6 +333,7 @@ fun CrtScopeOverlay(
                 scopeGain = scopeGain,
                 isPlaying = isPlaying,
                 isFrozen = isFrozen,
+                telemetryFlow = telemetryFlow,
                 modifier = Modifier
                     .fillMaxWidth()
                     .weight(1f)
@@ -479,6 +481,7 @@ private fun CrtOscilloscopeTube(
     scopeGain: ScopeGain,
     isPlaying: Boolean,
     isFrozen: Boolean,
+    telemetryFlow: StateFlow<AudioTelemetry>,
     modifier: Modifier = Modifier
 ) {
     val sampleCount = AudioEngineBus.LIVE_OSC_SAMPLES
@@ -595,6 +598,16 @@ private fun CrtOscilloscopeTube(
                 shape = CutCornerShape(topEnd = 16.dp, bottomStart = 16.dp)
             )
     ) {
+        if (scopeMode == ScopeMode.WATERFALL) {
+            com.example.ui.components.WaterfallSpectrogramCanvas(
+                telemetryFlow = telemetryFlow,
+                frozen = isFrozen,
+                accentColor = secondaryColor,
+                modifier = Modifier
+                    .fillMaxSize()
+                    .padding(10.dp)
+            )
+        } else {
         Canvas(
             modifier = Modifier
                 .fillMaxSize()
@@ -661,6 +674,7 @@ private fun CrtOscilloscopeTube(
             }
 
             when (scopeMode) {
+                ScopeMode.WATERFALL -> Unit
                 ScopeMode.WAVEFORM -> {
                     val stepX = w / (sampleCount - 1).toFloat()
                     val ampScale = h * 0.34f
@@ -936,6 +950,7 @@ private fun CrtOscilloscopeTube(
                 }
             }
         }
+        }
 
         CrtScanlineOverlay(chronosActive = false, bassEnergy = AudioEngineBus.liveBassEnergy)
 
@@ -944,6 +959,7 @@ private fun CrtOscilloscopeTube(
                 ScopeMode.WAVEFORM -> "CH1:L / CH2:R // HYSTERESIS 0-CROSS TRIG"
                 ScopeMode.VECTORSCOPE -> "MID-SIDE STEREO VECTOR // PHOSPHOR TRAIL"
                 ScopeMode.LISSAJOUS -> "X:LEFT / Y:RIGHT // PHASE CORRELATION"
+                ScopeMode.WATERFALL -> "32-BAND FFT WATERFALL // REAL-TIME SPECTROGRAM"
             },
             style = MaterialTheme.typography.labelSmall.copy(fontSize = 8.sp),
             color = DimSteel,

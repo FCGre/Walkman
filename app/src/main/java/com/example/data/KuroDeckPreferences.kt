@@ -170,6 +170,10 @@ class KuroDeckPreferences(context: Context) {
         val PER_TRACK_PRESET_MAP = stringPreferencesKey("dsp_per_track_preset_map_json")
         val SAVED_AB_LOOPS = stringPreferencesKey("pb_saved_ab_loops_json")
         val SUB_SONIC_FILTER = booleanPreferencesKey("dsp_sub_sonic_filter")
+        val BASS_MONO = booleanPreferencesKey("dsp_bass_mono")
+        val MID_SIDE_BALANCE = floatPreferencesKey("dsp_mid_side_balance")
+        val PER_ALBUM_PRESET_MAP = stringPreferencesKey("dsp_per_album_preset_map_json")
+        val RECENTLY_PLAYED_IDS = stringPreferencesKey("pb_recently_played_ids_json")
         val SLEEP_FADE_CURVE = stringPreferencesKey("pb_sleep_fade_curve")
 
         fun deviceProfileKey(route: AudioOutputRoute) =
@@ -227,7 +231,9 @@ class KuroDeckPreferences(context: Context) {
             replayGainMode = com.example.model.ReplayGainMode.fromId(prefs[Keys.REPLAY_GAIN_MODE]),
             loudnessContourEnabled = prefs[Keys.LOUDNESS_CONTOUR_ENABLED] ?: false,
             deEsserAmount = (prefs[Keys.DE_ESSER_AMOUNT] ?: 0.0f).coerceIn(0f, 1f),
-            subSonicFilterEnabled = prefs[Keys.SUB_SONIC_FILTER] ?: false
+            subSonicFilterEnabled = prefs[Keys.SUB_SONIC_FILTER] ?: false,
+            bassMonoEnabled = prefs[Keys.BASS_MONO] ?: false,
+            midSideBalance = (prefs[Keys.MID_SIDE_BALANCE] ?: 0.0f).coerceIn(-1f, 1f)
         )
     }
 
@@ -368,8 +374,10 @@ class KuroDeckPreferences(context: Context) {
         val lyricHighContrast: Boolean = false,
         val perTrackSpeedMap: Map<String, Float> = emptyMap(),
         val perTrackPresetMap: Map<String, String> = emptyMap(),
+        val perAlbumPresetMap: Map<String, String> = emptyMap(),
         val savedAbLoops: Map<String, Pair<Long, Long>> = emptyMap(),
-        val sleepFadeCurveId: String = "log"
+        val sleepFadeCurveId: String = "log",
+        val recentlyPlayedIds: List<String> = emptyList()
     )
 
     suspend fun loadStartupPreferencesSnapshot(): StartupPreferencesSnapshot {
@@ -415,7 +423,9 @@ class KuroDeckPreferences(context: Context) {
             replayGainMode = com.example.model.ReplayGainMode.fromId(prefs[Keys.REPLAY_GAIN_MODE]),
             loudnessContourEnabled = prefs[Keys.LOUDNESS_CONTOUR_ENABLED] ?: false,
             deEsserAmount = (prefs[Keys.DE_ESSER_AMOUNT] ?: 0.0f).coerceIn(0f, 1f),
-            subSonicFilterEnabled = prefs[Keys.SUB_SONIC_FILTER] ?: false
+            subSonicFilterEnabled = prefs[Keys.SUB_SONIC_FILTER] ?: false,
+            bassMonoEnabled = prefs[Keys.BASS_MONO] ?: false,
+            midSideBalance = (prefs[Keys.MID_SIDE_BALANCE] ?: 0.0f).coerceIn(-1f, 1f)
         )
         val legacyHapticsOn = prefs[Keys.HAPTICS_ENABLED] ?: true
         val savedStrength = prefs[Keys.HAPTIC_STRENGTH]?.let { HapticStrength.fromId(it) }
@@ -474,8 +484,10 @@ class KuroDeckPreferences(context: Context) {
             lyricHighContrast = prefs[Keys.LYRIC_HIGH_CONTRAST] ?: false,
             perTrackSpeedMap = prefs[Keys.PER_TRACK_SPEED_MAP]?.let { deserializeSpeedMap(it) }.orEmpty(),
             perTrackPresetMap = prefs[Keys.PER_TRACK_PRESET_MAP]?.let { deserializeStringMap(it) }.orEmpty(),
+            perAlbumPresetMap = prefs[Keys.PER_ALBUM_PRESET_MAP]?.let { deserializeStringMap(it) }.orEmpty(),
             savedAbLoops = prefs[Keys.SAVED_AB_LOOPS]?.let { deserializeAbLoops(it) }.orEmpty(),
-            sleepFadeCurveId = prefs[Keys.SLEEP_FADE_CURVE] ?: "log"
+            sleepFadeCurveId = prefs[Keys.SLEEP_FADE_CURVE] ?: "log",
+            recentlyPlayedIds = prefs[Keys.RECENTLY_PLAYED_IDS]?.let { deserializeStringList(it) }.orEmpty()
         )
     }
 
@@ -510,6 +522,8 @@ class KuroDeckPreferences(context: Context) {
             prefs[Keys.LOUDNESS_CONTOUR_ENABLED] = config.loudnessContourEnabled
             prefs[Keys.DE_ESSER_AMOUNT] = config.deEsserAmount.coerceIn(0f, 1f)
             prefs[Keys.SUB_SONIC_FILTER] = config.subSonicFilterEnabled
+            prefs[Keys.BASS_MONO] = config.bassMonoEnabled
+            prefs[Keys.MID_SIDE_BALANCE] = config.midSideBalance.coerceIn(-1f, 1f)
         }
     }
 
@@ -687,6 +701,18 @@ class KuroDeckPreferences(context: Context) {
         }
     }
 
+    suspend fun savePerAlbumPresetMap(map: Map<String, String>) {
+        safeEdit { prefs ->
+            prefs[Keys.PER_ALBUM_PRESET_MAP] = serializeStringMap(map)
+        }
+    }
+
+    suspend fun saveRecentlyPlayedIds(ids: List<String>) {
+        safeEdit { prefs ->
+            prefs[Keys.RECENTLY_PLAYED_IDS] = serializeStringList(ids.take(25))
+        }
+    }
+
     suspend fun saveSavedAbLoops(map: Map<String, Pair<Long, Long>>) {
         safeEdit { prefs ->
             prefs[Keys.SAVED_AB_LOOPS] = serializeAbLoops(map)
@@ -807,6 +833,8 @@ class KuroDeckPreferences(context: Context) {
         saveActiveDspSlot(payload.activeDspSlot)
         savePerTrackSpeedMap(payload.perTrackSpeedMap)
         savePerTrackPresetMap(payload.perTrackPresetMap)
+        savePerAlbumPresetMap(payload.perAlbumPresetMap)
+        saveRecentlyPlayedIds(payload.recentlyPlayedIds)
         saveLyricFontScale(payload.lyricFontScale)
         saveLyricHighContrast(payload.lyricHighContrast)
         saveSavedAbLoops(payload.savedAbLoops)
@@ -1007,6 +1035,8 @@ class KuroDeckPreferences(context: Context) {
             obj.put("loudnessContourEnabled", d.loudnessContourEnabled)
             obj.put("deEsserAmount", d.deEsserAmount.toDouble())
             obj.put("subSonicFilterEnabled", d.subSonicFilterEnabled)
+            obj.put("bassMonoEnabled", d.bassMonoEnabled)
+            obj.put("midSideBalance", d.midSideBalance.toDouble())
             obj.put("nightModeDrc", d.nightModeDrc)
             obj.put("channelBalance", d.channelBalance.toDouble())
             obj.put("monoDownmix", d.monoDownmix)
@@ -1066,6 +1096,8 @@ class KuroDeckPreferences(context: Context) {
                     loudnessContourEnabled = obj.optBoolean("loudnessContourEnabled", false),
                     deEsserAmount = obj.optDouble("deEsserAmount", 0.0).toFloat().coerceIn(0f, 1f),
                     subSonicFilterEnabled = obj.optBoolean("subSonicFilterEnabled", false),
+                    bassMonoEnabled = obj.optBoolean("bassMonoEnabled", false),
+                    midSideBalance = obj.optDouble("midSideBalance", 0.0).toFloat().coerceIn(-1f, 1f),
                     nightModeDrc = obj.optBoolean("nightModeDrc", false),
                     channelBalance = obj.optDouble("channelBalance", 0.0).toFloat().coerceIn(-1f, 1f),
                     monoDownmix = obj.optBoolean("monoDownmix", false),
@@ -1075,6 +1107,24 @@ class KuroDeckPreferences(context: Context) {
                 )
             } catch (_: Throwable) {
                 null
+            }
+        }
+
+        fun serializeStringList(list: List<String>): String {
+            return org.json.JSONArray(list).toString()
+        }
+
+        fun deserializeStringList(raw: String): List<String> {
+            return try {
+                val arr = org.json.JSONArray(raw)
+                buildList(arr.length()) {
+                    for (i in 0 until arr.length()) {
+                        val v = arr.optString(i, "").trim()
+                        if (v.isNotEmpty()) add(v)
+                    }
+                }
+            } catch (_: Throwable) {
+                emptyList()
             }
         }
 

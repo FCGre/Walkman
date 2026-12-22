@@ -58,7 +58,13 @@ object OnlineMetadataFetcher {
             rawTrimmed.startsWith("https://listen.tidal.com/") ||
             rawTrimmed.startsWith("https://music.apple.com/")
         ) {
-            val directOdesli = runCatching { queryOdesli(rawTrimmed, seed = null) }.getOrDefault(emptyList())
+            val directOdesli = try {
+                queryOdesli(rawTrimmed, seed = null)
+            } catch (ce: kotlinx.coroutines.CancellationException) {
+                throw ce
+            } catch (_: Exception) {
+                emptyList()
+            }
             if (directOdesli.isNotEmpty()) {
                 return@withContext filterMatches(directOdesli, sourceFilter)
             }
@@ -74,7 +80,13 @@ object OnlineMetadataFetcher {
             .ifBlank { cleanQueryToken(queryAlbum) }
         if (combined.isBlank()) return@withContext emptyList()
 
-        val itunes = runCatching { queryItunes(combined) }.getOrDefault(emptyList())
+        val itunes = try {
+            queryItunes(combined)
+        } catch (ce: kotlinx.coroutines.CancellationException) {
+            throw ce
+        } catch (_: Exception) {
+            emptyList()
+        }
         if (sourceFilter == MetadataSourceFilter.ITUNES && itunes.isNotEmpty()) {
             return@withContext itunes
         }
@@ -83,7 +95,13 @@ object OnlineMetadataFetcher {
         val seedList = if (itunes.isNotEmpty()) {
             itunes
         } else {
-            runCatching { queryDeezerFallback(combined) }.getOrDefault(emptyList())
+            try {
+                queryDeezerFallback(combined)
+            } catch (ce: kotlinx.coroutines.CancellationException) {
+                throw ce
+            } catch (_: Exception) {
+                emptyList()
+            }
         }
 
         val resolvedPlatforms: List<OnlineTrackMetadataMatch> = if (
@@ -93,7 +111,13 @@ object OnlineMetadataFetcher {
                 seedList.take(2).mapNotNull { seed ->
                     val link = seed.externalUrl ?: return@mapNotNull null
                     async {
-                        runCatching { queryOdesli(link, seed) }.getOrDefault(emptyList())
+                        try {
+                            queryOdesli(link, seed)
+                        } catch (ce: kotlinx.coroutines.CancellationException) {
+                            throw ce
+                        } catch (_: Exception) {
+                            emptyList()
+                        }
                     }
                 }.awaitAll().flatten()
             }
@@ -128,8 +152,13 @@ object OnlineMetadataFetcher {
             return@withContext deduplicateMatches(merged).take(12)
         }
 
-        val mb = runCatching { queryMusicBrainz(cleanTitle.ifBlank { combined }, cleanArtist) }
-            .getOrDefault(emptyList())
+        val mb = try {
+            queryMusicBrainz(cleanTitle.ifBlank { combined }, cleanArtist)
+        } catch (ce: kotlinx.coroutines.CancellationException) {
+            throw ce
+        } catch (_: Exception) {
+            emptyList()
+        }
         filterMatches(mb, sourceFilter)
     }
 
@@ -143,9 +172,9 @@ object OnlineMetadataFetcher {
         trackId: String
     ): String? = withContext(Dispatchers.IO) {
         if (imageUrl.isBlank()) return@withContext null
-        runCatching {
-            val bytes = WalkmanHttpClient.getBytes(imageUrl) ?: return@runCatching null
-            if (bytes.isEmpty()) return@runCatching null
+        try {
+            val bytes = WalkmanHttpClient.getBytes(imageUrl) ?: return@withContext null
+            if (bytes.isEmpty()) return@withContext null
 
             val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }
             BitmapFactory.decodeByteArray(bytes, 0, bytes.size, bounds)
@@ -159,7 +188,7 @@ object OnlineMetadataFetcher {
                 0,
                 bytes.size,
                 BitmapFactory.Options().apply { inSampleSize = sampleSize }
-            ) ?: return@runCatching null
+            ) ?: return@withContext null
 
             try {
                 val dir = File(context.filesDir, "custom_covers").apply { mkdirs() }
@@ -172,7 +201,11 @@ object OnlineMetadataFetcher {
             } finally {
                 decoded.recycle()
             }
-        }.getOrNull()
+        } catch (ce: kotlinx.coroutines.CancellationException) {
+            throw ce
+        } catch (_: Exception) {
+            null
+        }
     }
 
     private fun queryItunes(term: String): List<OnlineTrackMetadataMatch> {
@@ -213,7 +246,7 @@ object OnlineMetadataFetcher {
     }
 
     internal fun parseItunesJson(body: String): List<OnlineTrackMetadataMatch> {
-        val root = runCatching { JSONObject(body) }.getOrNull() ?: return emptyList()
+        val root = try { JSONObject(body) } catch (_: Exception) { return emptyList() }
         val arr = root.optJSONArray("results") ?: return emptyList()
         return buildList(arr.length()) {
             for (i in 0 until arr.length()) {
@@ -253,7 +286,7 @@ object OnlineMetadataFetcher {
         body: String,
         seed: OnlineTrackMetadataMatch? = null
     ): List<OnlineTrackMetadataMatch> {
-        val root = runCatching { JSONObject(body) }.getOrNull() ?: return emptyList()
+        val root = try { JSONObject(body) } catch (_: Exception) { return emptyList() }
         val entities = root.optJSONObject("entitiesByUniqueId") ?: return emptyList()
         val linksByPlatform = root.optJSONObject("linksByPlatform")
 
@@ -311,7 +344,7 @@ object OnlineMetadataFetcher {
     }
 
     internal fun parseDeezerJson(body: String): List<OnlineTrackMetadataMatch> {
-        val root = runCatching { JSONObject(body) }.getOrNull() ?: return emptyList()
+        val root = try { JSONObject(body) } catch (_: Exception) { return emptyList() }
         val arr = root.optJSONArray("data") ?: return emptyList()
         return buildList(arr.length()) {
             for (i in 0 until arr.length()) {
@@ -340,7 +373,7 @@ object OnlineMetadataFetcher {
     }
 
     internal fun parseMusicBrainzJson(body: String): List<OnlineTrackMetadataMatch> {
-        val root = runCatching { JSONObject(body) }.getOrNull() ?: return emptyList()
+        val root = try { JSONObject(body) } catch (_: Exception) { return emptyList() }
         val recs = root.optJSONArray("recordings") ?: return emptyList()
         return buildList(recs.length()) {
             for (i in 0 until recs.length()) {

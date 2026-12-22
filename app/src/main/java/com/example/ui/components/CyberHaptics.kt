@@ -41,7 +41,7 @@ class CyberHapticController(
     context: Context,
     private val view: View
 ) {
-    private val vibrator: Vibrator? = runCatching {
+    private val vibrator: Vibrator? = try {
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
             val vm = context.getSystemService(Context.VIBRATOR_MANAGER_SERVICE) as? VibratorManager
             vm?.defaultVibrator
@@ -49,38 +49,52 @@ class CyberHapticController(
             @Suppress("DEPRECATION")
             context.getSystemService(Context.VIBRATOR_SERVICE) as? Vibrator
         }
-    }.getOrNull()
+    } catch (_: Exception) {
+        null
+    }
 
-    private val hasHardwareVibrator: Boolean = runCatching {
+    private val hasHardwareVibrator: Boolean = try {
         vibrator?.hasVibrator() == true
-    }.getOrDefault(false)
+    } catch (_: Exception) {
+        false
+    }
 
-    private val hasAmplitudeControl: Boolean = runCatching {
+    private val hasAmplitudeControl: Boolean = try {
         Build.VERSION.SDK_INT >= Build.VERSION_CODES.O && vibrator?.hasAmplitudeControl() == true
-    }.getOrDefault(false)
+    } catch (_: Exception) {
+        false
+    }
 
     private val supportsClickPrimitive: Boolean =
-        Build.VERSION.SDK_INT >= Build.VERSION_CODES.R && hasHardwareVibrator && runCatching {
+        Build.VERSION.SDK_INT >= Build.VERSION_CODES.R && hasHardwareVibrator && try {
             vibrator?.areAllPrimitivesSupported(VibrationEffect.Composition.PRIMITIVE_CLICK) == true
-        }.getOrDefault(false)
+        } catch (_: Exception) {
+            false
+        }
 
     private val supportsTickPrimitive: Boolean =
-        Build.VERSION.SDK_INT >= Build.VERSION_CODES.R && hasHardwareVibrator && runCatching {
+        Build.VERSION.SDK_INT >= Build.VERSION_CODES.R && hasHardwareVibrator && try {
             vibrator?.areAllPrimitivesSupported(VibrationEffect.Composition.PRIMITIVE_TICK) == true
-        }.getOrDefault(false)
+        } catch (_: Exception) {
+            false
+        }
 
     private val supportsSwitchPrimitives: Boolean =
-        Build.VERSION.SDK_INT >= Build.VERSION_CODES.S && hasHardwareVibrator && runCatching {
+        Build.VERSION.SDK_INT >= Build.VERSION_CODES.S && hasHardwareVibrator && try {
             vibrator?.areAllPrimitivesSupported(
                 VibrationEffect.Composition.PRIMITIVE_LOW_TICK,
                 VibrationEffect.Composition.PRIMITIVE_CLICK
             ) == true
-        }.getOrDefault(false)
+        } catch (_: Exception) {
+            false
+        }
 
     private val supportsThudPrimitive: Boolean =
-        Build.VERSION.SDK_INT >= Build.VERSION_CODES.S && hasHardwareVibrator && runCatching {
+        Build.VERSION.SDK_INT >= Build.VERSION_CODES.S && hasHardwareVibrator && try {
             vibrator?.areAllPrimitivesSupported(VibrationEffect.Composition.PRIMITIVE_THUD) == true
-        }.getOrDefault(false)
+        } catch (_: Exception) {
+            false
+        }
 
     private var lastTickMs: Long = 0L
 
@@ -248,10 +262,12 @@ class CyberHapticController(
 
     private fun vibrateEffect(effect: VibrationEffect): Boolean {
         if (!hasHardwareVibrator || Build.VERSION.SDK_INT < Build.VERSION_CODES.O) return false
-        return runCatching {
+        return try {
             vibrator?.vibrate(effect)
             true
-        }.getOrDefault(false)
+        } catch (_: Exception) {
+            false
+        }
     }
 
     private fun vibrateOneShot(durationMs: Long, amplitude: Int): Boolean {

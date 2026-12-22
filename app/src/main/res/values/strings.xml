@@ -496,4 +496,16 @@
     <string name="ab_save_loop_bookmark">SAVE LOOP %1$s–%2$s AS BOOKMARK</string>
     <string name="sleep_custom_apply">SET %d MIN</string>
     <string name="sleep_fade_curve_label">FADE CURVE</string>
+    <string name="dsp_mid_side_title">MID / SIDE BALANCE</string>
+    <string name="dsp_bass_mono_title">BASS MONO &lt; 120 HZ</string>
+    <string name="dsp_bass_mono_sub">Sums low-end sub-bass to mono for tight club &amp; IEM imaging</string>
+    <string name="dsp_bind_preset_album">BIND ALBUM</string>
+    <string name="dsp_preset_bound_album">ALBUM ✓</string>
+    <string name="dsp_reset_flat_done">DSP reset to flat</string>
+    <string name="queue_save_as_playlist">Save as playlist</string>
+    <string name="queue_save_playlist_title">SAVE QUEUE AS PLAYLIST</string>
+    <string name="settings_btn_overrides">OVERRIDES MANAGER</string>
+    <string name="overrides_mgr_title">TRACK OVERRIDES</string>
+    <string name="overrides_mgr_empty">No saved per-track speeds, presets, or A-B loops.</string>
+    <string name="overrides_mgr_clear_all">CLEAR ALL</string>
 </resources>
