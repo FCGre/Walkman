@@ -139,11 +139,8 @@ class CyberDspAudioProcessor(
     private var ditherErrR1 = 0f
     private var ditherErrR2 = 0f
 
-    // 1st-order ~15 Hz DC-offset blocker state (protects limiter headroom from asymmetric sub-bass/DC)
-    private var dcPrevInL = 0f
-    private var dcPrevInR = 0f
-    private var dcPrevOutL = 0f
-    private var dcPrevOutR = 0f
+    // 5 Hz DC-offset blocker + optional 20 Hz Butterworth sub-sonic rumble HPF (NaN/Inf guarded)
+    private val dcAndSubSonic = DcBlockerAndSubSonicStage(48_000)
 
     // 2x oversampling previous-sample history for anti-aliased tape warmth saturation
     private var prevWarmthInL = 0f
@@ -534,7 +531,7 @@ class CyberDspAudioProcessor(
             }
         }
 
-        val dcCoeff = exp(-2.0 * Math.PI * 15.0 / outputSampleRate.coerceAtLeast(8000)).toFloat().coerceIn(0.95f, 0.9995f)
+        val subSonicOn = config.subSonicFilterEnabled
         val exciterLpAlpha = (1.0 - exp(-2.0 * Math.PI * 95.0 / outputSampleRate.coerceAtLeast(8000))).toFloat().coerceIn(0.002f, 0.2f)
 
         // Stage 3B: Stereo field, Mid-Side air EQ, Sub-Bass exciter, DC blocker, 2x oversampled warmth, 3ms Look-Ahead Limiter
@@ -598,16 +595,9 @@ class CyberDspAudioProcessor(
                     r += harmR * blend
                 }
 
-                // 15 Hz DC-offset high-pass blocker runs before balance/saturation/limiting so
-                // hard-panned channels stay digitally silent and asymmetric DC cannot eat headroom.
-                val dcOutL = l - dcPrevInL + dcCoeff * dcPrevOutL
-                val dcOutR = r - dcPrevInR + dcCoeff * dcPrevOutR
-                dcPrevInL = l
-                dcPrevInR = r
-                dcPrevOutL = dcOutL
-                dcPrevOutR = dcOutR
-                l = dcOutL
-                r = dcOutR
+                // 5 Hz DC-offset blocker + optional 20 Hz Butterworth sub-sonic rumble filter
+                l = dcAndSubSonic.processLeft(l, subSonicOn)
+                r = dcAndSubSonic.processRight(r, subSonicOn)
 
                 if (abs(currentBalance) > 0.005f) {
                     // Equal-power / smooth channel balance (-1 = Left, +1 = Right)
@@ -836,6 +826,7 @@ class CyberDspAudioProcessor(
             val denom = sqrt((sumSqL * sumSqR).coerceAtLeast(0f))
             val rawCorr = if (denom > 1e-6f) (sumProdLR / denom).coerceIn(-1f, 1f) else 1f
             smoothedPhaseCorr = (smoothedPhaseCorr * 0.72f + rawCorr * 0.28f).coerceIn(-1f, 1f)
+            AudioEngineBus.publishPhaseCorrelation(smoothedPhaseCorr)
             publishTelemetryThrottled(
                 config = config,
                 channels = 2,
@@ -1449,10 +1440,8 @@ class CyberDspAudioProcessor(
         ditherErrL2 = 0f
         ditherErrR1 = 0f
         ditherErrR2 = 0f
-        dcPrevInL = 0f
-        dcPrevInR = 0f
-        dcPrevOutL = 0f
-        dcPrevOutR = 0f
+        dcAndSubSonic.configure(outputSampleRate)
+        dcAndSubSonic.reset()
         prevWarmthInL = 0f
         prevWarmthInR = 0f
         exciterLpL = 0f

@@ -167,6 +167,10 @@ class KuroDeckPreferences(context: Context) {
         val LYRIC_FONT_SCALE = floatPreferencesKey("ui_lyric_font_scale")
         val LYRIC_HIGH_CONTRAST = booleanPreferencesKey("ui_lyric_high_contrast")
         val PER_TRACK_SPEED_MAP = stringPreferencesKey("pb_per_track_speed_map_json")
+        val PER_TRACK_PRESET_MAP = stringPreferencesKey("dsp_per_track_preset_map_json")
+        val SAVED_AB_LOOPS = stringPreferencesKey("pb_saved_ab_loops_json")
+        val SUB_SONIC_FILTER = booleanPreferencesKey("dsp_sub_sonic_filter")
+        val SLEEP_FADE_CURVE = stringPreferencesKey("pb_sleep_fade_curve")
 
         fun deviceProfileKey(route: AudioOutputRoute) =
             stringPreferencesKey("device_profile_${route.id}")
@@ -222,7 +226,8 @@ class KuroDeckPreferences(context: Context) {
             nightModeDrc = prefs[Keys.NIGHT_MODE_DRC] ?: false,
             replayGainMode = com.example.model.ReplayGainMode.fromId(prefs[Keys.REPLAY_GAIN_MODE]),
             loudnessContourEnabled = prefs[Keys.LOUDNESS_CONTOUR_ENABLED] ?: false,
-            deEsserAmount = (prefs[Keys.DE_ESSER_AMOUNT] ?: 0.0f).coerceIn(0f, 1f)
+            deEsserAmount = (prefs[Keys.DE_ESSER_AMOUNT] ?: 0.0f).coerceIn(0f, 1f),
+            subSonicFilterEnabled = prefs[Keys.SUB_SONIC_FILTER] ?: false
         )
     }
 
@@ -361,7 +366,10 @@ class KuroDeckPreferences(context: Context) {
         val activeDspSlot: String? = null,
         val lyricFontScale: Float = 1.0f,
         val lyricHighContrast: Boolean = false,
-        val perTrackSpeedMap: Map<String, Float> = emptyMap()
+        val perTrackSpeedMap: Map<String, Float> = emptyMap(),
+        val perTrackPresetMap: Map<String, String> = emptyMap(),
+        val savedAbLoops: Map<String, Pair<Long, Long>> = emptyMap(),
+        val sleepFadeCurveId: String = "log"
     )
 
     suspend fun loadStartupPreferencesSnapshot(): StartupPreferencesSnapshot {
@@ -406,7 +414,8 @@ class KuroDeckPreferences(context: Context) {
             nightModeDrc = prefs[Keys.NIGHT_MODE_DRC] ?: false,
             replayGainMode = com.example.model.ReplayGainMode.fromId(prefs[Keys.REPLAY_GAIN_MODE]),
             loudnessContourEnabled = prefs[Keys.LOUDNESS_CONTOUR_ENABLED] ?: false,
-            deEsserAmount = (prefs[Keys.DE_ESSER_AMOUNT] ?: 0.0f).coerceIn(0f, 1f)
+            deEsserAmount = (prefs[Keys.DE_ESSER_AMOUNT] ?: 0.0f).coerceIn(0f, 1f),
+            subSonicFilterEnabled = prefs[Keys.SUB_SONIC_FILTER] ?: false
         )
         val legacyHapticsOn = prefs[Keys.HAPTICS_ENABLED] ?: true
         val savedStrength = prefs[Keys.HAPTIC_STRENGTH]?.let { HapticStrength.fromId(it) }
@@ -463,7 +472,10 @@ class KuroDeckPreferences(context: Context) {
             activeDspSlot = prefs[Keys.ACTIVE_DSP_SLOT]?.takeIf { it == "A" || it == "B" },
             lyricFontScale = (prefs[Keys.LYRIC_FONT_SCALE] ?: 1.0f).coerceIn(0.85f, 1.45f),
             lyricHighContrast = prefs[Keys.LYRIC_HIGH_CONTRAST] ?: false,
-            perTrackSpeedMap = prefs[Keys.PER_TRACK_SPEED_MAP]?.let { deserializeSpeedMap(it) }.orEmpty()
+            perTrackSpeedMap = prefs[Keys.PER_TRACK_SPEED_MAP]?.let { deserializeSpeedMap(it) }.orEmpty(),
+            perTrackPresetMap = prefs[Keys.PER_TRACK_PRESET_MAP]?.let { deserializeStringMap(it) }.orEmpty(),
+            savedAbLoops = prefs[Keys.SAVED_AB_LOOPS]?.let { deserializeAbLoops(it) }.orEmpty(),
+            sleepFadeCurveId = prefs[Keys.SLEEP_FADE_CURVE] ?: "log"
         )
     }
 
@@ -497,6 +509,7 @@ class KuroDeckPreferences(context: Context) {
             prefs[Keys.REPLAY_GAIN_MODE] = config.replayGainMode.id
             prefs[Keys.LOUDNESS_CONTOUR_ENABLED] = config.loudnessContourEnabled
             prefs[Keys.DE_ESSER_AMOUNT] = config.deEsserAmount.coerceIn(0f, 1f)
+            prefs[Keys.SUB_SONIC_FILTER] = config.subSonicFilterEnabled
         }
     }
 
@@ -668,6 +681,24 @@ class KuroDeckPreferences(context: Context) {
         return deserializeSpeedMap(raw)
     }
 
+    suspend fun savePerTrackPresetMap(map: Map<String, String>) {
+        safeEdit { prefs ->
+            prefs[Keys.PER_TRACK_PRESET_MAP] = serializeStringMap(map)
+        }
+    }
+
+    suspend fun saveSavedAbLoops(map: Map<String, Pair<Long, Long>>) {
+        safeEdit { prefs ->
+            prefs[Keys.SAVED_AB_LOOPS] = serializeAbLoops(map)
+        }
+    }
+
+    suspend fun saveSleepFadeCurve(curveId: String) {
+        safeEdit { prefs ->
+            prefs[Keys.SLEEP_FADE_CURVE] = curveId
+        }
+    }
+
     suspend fun saveUserPlaylists(playlists: List<UserPlaylist>) {
         safeEdit { prefs ->
             prefs[Keys.USER_PLAYLISTS] = playlists.map { serializePlaylist(it) }.toSet()
@@ -771,6 +802,15 @@ class KuroDeckPreferences(context: Context) {
         saveBookmarks(payload.bookmarks)
         saveExcludedFolders(payload.excludedFolders)
         saveMinTrackDurationSec(payload.minTrackDurationSec)
+        if (payload.dspSlotA != null) saveDspSlot("A", payload.dspSlotA) else clearDspSlot("A")
+        if (payload.dspSlotB != null) saveDspSlot("B", payload.dspSlotB) else clearDspSlot("B")
+        saveActiveDspSlot(payload.activeDspSlot)
+        savePerTrackSpeedMap(payload.perTrackSpeedMap)
+        savePerTrackPresetMap(payload.perTrackPresetMap)
+        saveLyricFontScale(payload.lyricFontScale)
+        saveLyricHighContrast(payload.lyricHighContrast)
+        saveSavedAbLoops(payload.savedAbLoops)
+        saveSleepFadeCurve(payload.sleepFadeCurveId)
         safeEdit { prefs ->
             prefs[Keys.FAVORITE_IDS] = payload.favoriteIds
             prefs[Keys.TAG_OVERRIDES] = payload.tagOverrides.values.map { serializeTagOverride(it) }.toSet()
@@ -966,6 +1006,7 @@ class KuroDeckPreferences(context: Context) {
             obj.put("replayGainMode", d.replayGainMode.id)
             obj.put("loudnessContourEnabled", d.loudnessContourEnabled)
             obj.put("deEsserAmount", d.deEsserAmount.toDouble())
+            obj.put("subSonicFilterEnabled", d.subSonicFilterEnabled)
             obj.put("nightModeDrc", d.nightModeDrc)
             obj.put("channelBalance", d.channelBalance.toDouble())
             obj.put("monoDownmix", d.monoDownmix)
@@ -1024,6 +1065,7 @@ class KuroDeckPreferences(context: Context) {
                     replayGainMode = com.example.model.ReplayGainMode.fromId(obj.optString("replayGainMode", "auto")),
                     loudnessContourEnabled = obj.optBoolean("loudnessContourEnabled", false),
                     deEsserAmount = obj.optDouble("deEsserAmount", 0.0).toFloat().coerceIn(0f, 1f),
+                    subSonicFilterEnabled = obj.optBoolean("subSonicFilterEnabled", false),
                     nightModeDrc = obj.optBoolean("nightModeDrc", false),
                     channelBalance = obj.optDouble("channelBalance", 0.0).toFloat().coerceIn(-1f, 1f),
                     monoDownmix = obj.optBoolean("monoDownmix", false),
@@ -1056,6 +1098,63 @@ class KuroDeckPreferences(context: Context) {
                     val v = obj.optDouble(k, 1.0).toFloat()
                     if (v.isFinite()) {
                         out[k] = v.coerceIn(0.25f, 2.50f)
+                    }
+                }
+                out
+            } catch (_: Throwable) {
+                emptyMap()
+            }
+        }
+
+        fun serializeStringMap(map: Map<String, String>): String {
+            val obj = org.json.JSONObject()
+            map.entries.toList().takeLast(MAX_SPEED_ENTRIES).forEach { (k, v) ->
+                if (k.isNotBlank() && v.isNotBlank()) obj.put(k, v)
+            }
+            return obj.toString()
+        }
+
+        fun deserializeStringMap(raw: String): Map<String, String> {
+            return try {
+                val obj = org.json.JSONObject(raw)
+                val out = LinkedHashMap<String, String>()
+                val keys = obj.keys()
+                while (keys.hasNext()) {
+                    val k = keys.next()
+                    val v = obj.optString(k, "").trim()
+                    if (k.isNotBlank() && v.isNotBlank()) out[k] = v
+                }
+                out
+            } catch (_: Throwable) {
+                emptyMap()
+            }
+        }
+
+        fun serializeAbLoops(map: Map<String, Pair<Long, Long>>): String {
+            val obj = org.json.JSONObject()
+            map.entries.toList().takeLast(MAX_SPEED_ENTRIES).forEach { (id, pair) ->
+                if (id.isNotBlank() && pair.first >= 0L && pair.second > pair.first) {
+                    obj.put(id, org.json.JSONArray().apply {
+                        put(pair.first)
+                        put(pair.second)
+                    })
+                }
+            }
+            return obj.toString()
+        }
+
+        fun deserializeAbLoops(raw: String): Map<String, Pair<Long, Long>> {
+            return try {
+                val obj = org.json.JSONObject(raw)
+                val out = LinkedHashMap<String, Pair<Long, Long>>()
+                val keys = obj.keys()
+                while (keys.hasNext()) {
+                    val k = keys.next()
+                    val arr = obj.optJSONArray(k) ?: continue
+                    if (arr.length() >= 2) {
+                        val a = arr.optLong(0, -1L)
+                        val b = arr.optLong(1, -1L)
+                        if (a >= 0L && b > a) out[k] = a to b
                     }
                 }
                 out

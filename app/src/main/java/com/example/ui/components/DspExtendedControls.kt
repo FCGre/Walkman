@@ -422,13 +422,14 @@ fun DspTonePrecisionCard(
     dspConfig: DspConfig,
     onSelectReplayGainMode: (com.example.model.ReplayGainMode) -> Unit,
     onToggleLoudnessContour: () -> Unit,
+    onToggleSubSonicFilter: () -> Unit = {},
     onDeEsserChange: (Float) -> Unit,
     modifier: Modifier = Modifier
 ) {
     val haptics = rememberCyberHaptics()
     val dimAlpha = if (dspConfig.pureDirectBypass) 0.45f else 1f
     val active = !dspConfig.pureDirectBypass &&
-        (dspConfig.loudnessContourEnabled || dspConfig.deEsserAmount > 0.01f || dspConfig.replayGainEnabled)
+        (dspConfig.loudnessContourEnabled || dspConfig.subSonicFilterEnabled || dspConfig.deEsserAmount > 0.01f || dspConfig.replayGainEnabled)
 
     CyberPanel(
         modifier = modifier
@@ -489,6 +490,42 @@ fun DspTonePrecisionCard(
                     colors = SwitchDefaults.colors(
                         checkedThumbColor = VoidBlack,
                         checkedTrackColor = CyberYellow
+                    )
+                )
+            }
+
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(10.dp),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Column(modifier = Modifier.weight(1f)) {
+                    Text(
+                        text = stringResource(R.string.dsp_sub_sonic_title),
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = BoneWhite,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis
+                    )
+                    Text(
+                        text = stringResource(R.string.dsp_sub_sonic_sub),
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MutedSteel,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis
+                    )
+                }
+                Switch(
+                    checked = dspConfig.subSonicFilterEnabled,
+                    onCheckedChange = {
+                        haptics.heavyToggle()
+                        onToggleSubSonicFilter()
+                    },
+                    enabled = !dspConfig.pureDirectBypass,
+                    modifier = Modifier.testTag("dsp_sub_sonic_switch"),
+                    colors = SwitchDefaults.colors(
+                        checkedThumbColor = VoidBlack,
+                        checkedTrackColor = NeonCyan
                     )
                 )
             }

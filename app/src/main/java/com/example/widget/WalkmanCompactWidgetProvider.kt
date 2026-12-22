@@ -60,7 +60,7 @@ class WalkmanCompactWidgetProvider : AppWidgetProvider() {
             isPlaying: Boolean,
             isFavorite: Boolean
         ) {
-            runCatching {
+            try {
                 context.getSharedPreferences(WIDGET_PREFS, Context.MODE_PRIVATE).edit {
                     putString(KEY_TITLE, title)
                     putString(KEY_ARTIST, artist)
@@ -76,6 +76,7 @@ class WalkmanCompactWidgetProvider : AppWidgetProvider() {
                     val views = buildRemoteViews(context, title, artist, artworkUri, isPlaying, isFavorite)
                     manager.updateAppWidget(ids, views)
                 }
+            } catch (_: Throwable) {
             }
         }
 

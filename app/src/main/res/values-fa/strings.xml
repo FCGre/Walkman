@@ -475,4 +475,23 @@
     <string name="shortcut_radio_long">رادیو هوشمند</string>
     <string name="shortcut_dsp_short">هسته DSP</string>
     <string name="shortcut_dsp_long">باز کردن هسته DSP</string>
+    <string name="action_delete">حذف</string>
+    <string name="dsp_phase_title">همبستگی فاز استریو</string>
+    <string name="dsp_phase_out">خارج از فاز</string>
+    <string name="dsp_phase_wide">استریو عریض</string>
+    <string name="dsp_phase_ok">ایمن مونو</string>
+    <string name="dsp_sub_sonic_title">فیلتر ساب‌سونیک ۲۰ هرتز</string>
+    <string name="dsp_sub_sonic_sub">حذف DC Offset و برش فرکانس‌های بم ناخواسته (باترورث)</string>
+    <string name="dsp_bind_preset_track">اتصال به آهنگ</string>
+    <string name="dsp_preset_bound_track">متصل شد ✓</string>
+    <string name="vault_dups_title">یافتن آهنگ‌های تکراری</string>
+    <string name="vault_dups_empty">هیچ آهنگ تکراری در آرشیو یافت نشد.</string>
+    <string name="vault_dups_keep">بهترین</string>
+    <string name="vault_dups_clean_all">پاک‌سازی همه (%d)</string>
+    <string name="queue_restore_cleared_label">صف پاک‌شده (%d آهنگ)</string>
+    <string name="queue_recent_title">پخش‌های اخیر</string>
+    <string name="queue_clear_cd">پاک کردن صف</string>
+    <string name="ab_save_loop_bookmark">ذخیره حلقه %1$s–%2$s به عنوان نشانک</string>
+    <string name="sleep_custom_apply">تنظیم %d دقیقه</string>
+    <string name="sleep_fade_curve_label">منحنی فید</string>
 </resources>

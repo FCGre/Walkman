@@ -78,7 +78,7 @@ class WalkmanBitmapLoader(context: Context) : BitmapLoader {
                         retriever.setDataSource(appContext, audioUri)
                         retriever.embeddedPicture?.let { decodeScaledByteArray(it) }
                     } finally {
-                        runCatching { retriever.release() }
+                        try { retriever.release() } catch (_: Throwable) {}
                     }
                 }
                 "file" -> {

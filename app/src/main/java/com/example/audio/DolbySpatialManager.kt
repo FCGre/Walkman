@@ -95,7 +95,7 @@ class DolbySpatialManager(private val context: Context) {
 
         val am = audioManager
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S_V2 && am != null) {
-            runCatching {
+            try {
                 val sp = am.spatializer
                 hasSpatializer = sp.immersiveAudioLevel != Spatializer.SPATIALIZER_IMMERSIVE_LEVEL_NONE
                 spatializerAvailable = sp.isAvailable
@@ -119,6 +119,7 @@ class DolbySpatialManager(private val context: Context) {
                     canSpatializeStereoOrMulti = sp.canBeSpatialized(attrs, multiFmt) ||
                         sp.canBeSpatialized(attrs, stereoFmt)
                 }
+            } catch (_: Throwable) {
             }
         }
 
@@ -183,7 +184,7 @@ class DolbySpatialManager(private val context: Context) {
         if (openEffectSessionId == targetSession) return
 
         closeOpenSessionIfNeeded()
-        runCatching {
+        try {
             val openIntent = Intent(AudioEffect.ACTION_OPEN_AUDIO_EFFECT_CONTROL_SESSION).apply {
                 putExtra(AudioEffect.EXTRA_AUDIO_SESSION, targetSession)
                 putExtra(AudioEffect.EXTRA_PACKAGE_NAME, context.packageName)
@@ -192,6 +193,7 @@ class DolbySpatialManager(private val context: Context) {
             context.sendBroadcast(openIntent)
             openEffectSessionId = targetSession
             WalkmanDiagnostics.log("ATMOS", "Opened system Dolby/AudioEffect session=$targetSession")
+        } catch (_: Throwable) {
         }
     }
 
@@ -205,13 +207,14 @@ class DolbySpatialManager(private val context: Context) {
         val prev = openEffectSessionId
         if (prev <= 0) return
         openEffectSessionId = 0
-        runCatching {
+        try {
             val closeIntent = Intent(AudioEffect.ACTION_CLOSE_AUDIO_EFFECT_CONTROL_SESSION).apply {
                 putExtra(AudioEffect.EXTRA_AUDIO_SESSION, prev)
                 putExtra(AudioEffect.EXTRA_PACKAGE_NAME, context.packageName)
             }
             context.sendBroadcast(closeIntent)
             WalkmanDiagnostics.log("ATMOS", "Closed system Dolby/AudioEffect session=$prev")
+        } catch (_: Throwable) {
         }
     }
 
@@ -260,7 +263,7 @@ class DolbySpatialManager(private val context: Context) {
         val am = audioManager ?: return
         if (Build.VERSION.SDK_INT < Build.VERSION_CODES.S_V2) return
         if (spatializerListener != null) return
-        runCatching {
+        try {
             val listener = object : Spatializer.OnSpatializerStateChangedListener {
                 override fun onSpatializerEnabledChanged(spat: Spatializer, enabled: Boolean) {
                     refreshState(lastPureDirectBypass)
@@ -275,6 +278,7 @@ class DolbySpatialManager(private val context: Context) {
                 listener
             )
             spatializerListener = listener
+        } catch (_: Throwable) {
         }
     }
 
@@ -283,8 +287,9 @@ class DolbySpatialManager(private val context: Context) {
         if (Build.VERSION.SDK_INT < Build.VERSION_CODES.S_V2) return
         val listener = spatializerListener ?: return
         spatializerListener = null
-        runCatching {
+        try {
             am.spatializer.removeOnSpatializerStateChangedListener(listener)
+        } catch (_: Throwable) {
         }
     }
 }

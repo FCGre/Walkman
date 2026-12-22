@@ -95,7 +95,7 @@ object TrackIndexCache {
                 out
             }
         } catch (_: Exception) {
-            runCatching { file.delete() }
+            try { file.delete() } catch (_: Exception) {}
             emptyList()
         }
     }
@@ -139,12 +139,12 @@ object TrackIndexCache {
                 tmp.delete()
             }
         } catch (_: Exception) {
-            runCatching { tmp.delete() }
+            try { tmp.delete() } catch (_: Exception) {}
         }
     }
 
     fun clear(context: Context) {
-        runCatching { File(context.cacheDir, FILENAME).delete() }
-        runCatching { File(context.cacheDir, "$FILENAME.tmp").delete() }
+        try { File(context.cacheDir, FILENAME).delete() } catch (_: Exception) {}
+        try { File(context.cacheDir, "$FILENAME.tmp").delete() } catch (_: Exception) {}
     }
 }

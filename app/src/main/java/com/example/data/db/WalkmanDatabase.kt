@@ -118,8 +118,9 @@ abstract class WalkmanDatabase : RoomDatabase() {
             db.execSQL(
                 "CREATE TRIGGER IF NOT EXISTS room_fts_content_sync_cached_tracks_fts_AFTER_INSERT AFTER INSERT ON `cached_tracks` BEGIN INSERT INTO `cached_tracks_fts`(`docid`, `title`, `artist`, `album`, `genre`, `folderName`) VALUES (NEW.`rowid`, NEW.`title`, NEW.`artist`, NEW.`album`, NEW.`genre`, NEW.`folderName`); END"
             )
-            runCatching {
+            try {
                 db.execSQL("INSERT INTO `cached_tracks_fts`(`cached_tracks_fts`) VALUES('rebuild')")
+            } catch (_: Exception) {
             }
         }
 
@@ -145,20 +146,21 @@ abstract class WalkmanDatabase : RoomDatabase() {
         @VisibleForTesting
         internal fun resetInstanceForTests() {
             synchronized(this) {
-                runCatching { instance?.close() }
+                try { instance?.close() } catch (_: Exception) {}
                 instance = null
             }
         }
 
         private fun purgeDatabaseFiles(context: Context, dbName: String?) {
             if (dbName.isNullOrBlank()) return
-            runCatching { context.deleteDatabase(dbName) }
-            runCatching {
+            try { context.deleteDatabase(dbName) } catch (_: Exception) {}
+            try {
                 val dbFile = context.getDatabasePath(dbName)
                 listOf("", "-wal", "-shm", "-journal").forEach { suffix ->
                     val target = File(dbFile.path + suffix)
                     if (target.exists()) target.delete()
                 }
+            } catch (_: Exception) {
             }
         }
 
@@ -207,7 +209,7 @@ abstract class WalkmanDatabase : RoomDatabase() {
                                 "ROOM",
                                 "Self-healing DB ($dbName) after open/schema error (${retryErr.javaClass.simpleName}): ${retryErr.message}"
                             )
-                            runCatching { delegate.close() }
+                            try { delegate.close() } catch (_: Exception) {}
                             purgeDatabaseFiles(appContext, dbName)
                             openBlock()
                         }

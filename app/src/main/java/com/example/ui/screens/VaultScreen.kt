@@ -164,6 +164,7 @@ fun VaultScreen(
     var playlistPickerTrack by remember { mutableStateOf<AudioTrack?>(null) }
     var showCreatePlaylistDialog by remember { mutableStateOf(false) }
     var newPlaylistName by remember { mutableStateOf("") }
+    var showDuplicatesDialog by remember { mutableStateOf(false) }
 
     BackHandler(enabled = multiSelectMode) {
         multiSelectMode = false
@@ -492,6 +493,28 @@ fun VaultScreen(
                                     onOpenBatchOnlineSync(tracks)
                                 },
                                 modifier = Modifier.testTag("vault_batch_sync_button")
+                            )
+                            DropdownMenuItem(
+                                text = {
+                                    Text(
+                                        text = stringResource(R.string.vault_dups_title),
+                                        style = MaterialTheme.typography.labelLarge,
+                                        color = CyberYellow
+                                    )
+                                },
+                                leadingIcon = {
+                                    Icon(
+                                        imageVector = WalkmanIcons.AutoAwesome,
+                                        contentDescription = null,
+                                        tint = CyberYellow,
+                                        modifier = Modifier.size(18.dp)
+                                    )
+                                },
+                                onClick = {
+                                    showVaultActionsMenu = false
+                                    showDuplicatesDialog = true
+                                },
+                                modifier = Modifier.testTag("vault_find_duplicates_button")
                             )
                         }
                     }
@@ -1735,6 +1758,22 @@ fun VaultScreen(
                     Text(stringResource(R.string.dialog_cancel), color = MutedSteel, style = MaterialTheme.typography.labelLarge)
                 }
             }
+        )
+    }
+
+    if (showDuplicatesDialog) {
+        val dupGroups = remember(tracks) { com.example.data.DuplicateTrackFinder.findGroups(tracks) }
+        com.example.ui.components.VaultDuplicatesDialog(
+            groups = dupGroups,
+            onDeleteExtras = { extras ->
+                pendingDeleteTracks = extras
+                showDuplicatesDialog = false
+            },
+            onPlayTrack = { tr ->
+                onSelectTrack(tr)
+                showDuplicatesDialog = false
+            },
+            onDismiss = { showDuplicatesDialog = false }
         )
     }
 

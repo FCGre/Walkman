@@ -32,7 +32,7 @@ class WalkmanQuickTileService : TileService() {
             val launchIntent = Intent(this, MainActivity::class.java).apply {
                 flags = Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_SINGLE_TOP
             }
-            runCatching {
+            try {
                 if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.UPSIDE_DOWN_CAKE) {
                     val pi = android.app.PendingIntent.getActivity(
                         this,
@@ -45,6 +45,7 @@ class WalkmanQuickTileService : TileService() {
                     @Suppress("DEPRECATION")
                     startActivityAndCollapse(launchIntent)
                 }
+            } catch (_: Throwable) {
             }
             return
         }
@@ -52,12 +53,13 @@ class WalkmanQuickTileService : TileService() {
         val toggleIntent = Intent(this, CyberPlaybackService::class.java).apply {
             action = CyberPlaybackService.ACTION_WIDGET_PLAY_PAUSE
         }
-        runCatching {
+        try {
             if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
                 startForegroundService(toggleIntent)
             } else {
                 startService(toggleIntent)
             }
+        } catch (_: Throwable) {
         }
         syncTileVisualState(optimisticPlaying = !AudioEngineBus.lastWidgetIsPlaying)
     }
@@ -80,17 +82,18 @@ class WalkmanQuickTileService : TileService() {
             this,
             if (isPlaying) R.drawable.ic_walkman_notif_pause else R.drawable.ic_walkman_notif_play
         )
-        runCatching { tile.updateTile() }
+        try { tile.updateTile() } catch (_: Throwable) {}
     }
 
     companion object {
         fun requestTileUpdate(context: Context) {
             if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.N) {
-                runCatching {
+                try {
                     requestListeningState(
                         context.applicationContext,
                         ComponentName(context.applicationContext, WalkmanQuickTileService::class.java)
                     )
+                } catch (_: Throwable) {
                 }
             }
         }

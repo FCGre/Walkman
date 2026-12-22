@@ -216,6 +216,28 @@ object AudioEngineBus {
     @Volatile
     var perTrackSpeedMap: Map<String, Float> = emptyMap()
 
+    @Volatile
+    var perTrackPresetMap: Map<String, String> = emptyMap()
+
+    @Volatile
+    var savedAbLoops: Map<String, Pair<Long, Long>> = emptyMap()
+
+    private val _phaseCorrelation = MutableStateFlow(0f)
+    val phaseCorrelation: StateFlow<Float> = _phaseCorrelation.asStateFlow()
+
+    fun publishPhaseCorrelation(value: Float) {
+        if (value.isFinite()) {
+            _phaseCorrelation.value = value.coerceIn(-1f, 1f)
+        }
+    }
+
+    private val _sleepFadeCurve = MutableStateFlow(SleepFadeCurve.LOGARITHMIC)
+    val sleepFadeCurve: StateFlow<SleepFadeCurve> = _sleepFadeCurve.asStateFlow()
+
+    fun setSleepFadeCurve(curve: SleepFadeCurve) {
+        _sleepFadeCurve.value = curve
+    }
+
     private val _abRawCompareActive = MutableStateFlow(false)
     val abRawCompareActive: StateFlow<Boolean> = _abRawCompareActive.asStateFlow()
 

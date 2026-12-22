@@ -248,3 +248,143 @@ class AnalogMicroRamp(sampleRateHz: Int = 48_000, rampMs: Float = 80f) {
         targetGain = 1.0f
     }
 }
+
+/**
+ * Dual-stage ultra-low-frequency conditioning filter:
+ * - Always-clean 5 Hz 1st-order DC-offset blocker (eliminates asymmetric DC bias before limiting)
+ * - Optional 20 Hz 2nd-order Butterworth high-pass sub-sonic rumble filter for vinyl/tape rips
+ * Includes strict NaN/Inf input sanitization so corrupt frames can never blow up IIR state.
+ */
+class DcBlockerAndSubSonicStage(sampleRateHz: Int = 48_000) {
+    private var sr = sampleRateHz.coerceAtLeast(8_000)
+    private var dcR = 0.99935f
+    private var dcPrevInL = 0f
+    private var dcPrevOutL = 0f
+    private var dcPrevInR = 0f
+    private var dcPrevOutR = 0f
+
+    // 2nd-order Butterworth HPF at 20 Hz
+    private var b0 = 1.0
+    private var b1 = 0.0
+    private var b2 = 0.0
+    private var a1 = 0.0
+    private var a2 = 0.0
+    private var z1L = 0.0
+    private var z2L = 0.0
+    private var z1R = 0.0
+    private var z2R = 0.0
+
+    init {
+        configure(sampleRateHz)
+    }
+
+    fun configure(sampleRateHz: Int) {
+        sr = sampleRateHz.coerceAtLeast(8_000)
+        // 5 Hz DC blocker pole R = exp(-2*pi*5/sr)
+        dcR = exp(-2.0 * PI * 5.0 / sr).toFloat().coerceIn(0.95f, 0.9999f)
+
+        // 20 Hz Butterworth HPF (Q = 1/sqrt(2))
+        val w0 = 2.0 * PI * (20.0 / sr).coerceIn(0.0001, 0.1)
+        val cosW = cos(w0)
+        val sinW = sin(w0)
+        val alpha = sinW / sqrt(2.0)
+        val invA0 = 1.0 / (1.0 + alpha)
+        b0 = ((1.0 + cosW) * 0.5) * invA0
+        b1 = (-(1.0 + cosW)) * invA0
+        b2 = ((1.0 + cosW) * 0.5) * invA0
+        a1 = (-2.0 * cosW) * invA0
+        a2 = (1.0 - alpha) * invA0
+    }
+
+    fun processLeft(raw: Float, enableSubSonic: Boolean): Float {
+        val x = if (raw.isFinite()) raw else 0f
+        var y = x - dcPrevInL + dcR * dcPrevOutL
+        if (!y.isFinite()) y = 0f
+        dcPrevInL = x
+        dcPrevOutL = y
+        if (!enableSubSonic) return y
+
+        val xd = y.toDouble()
+        var out = b0 * xd + z1L
+        z1L = b1 * xd - a1 * out + z2L
+        z2L = b2 * xd - a2 * out
+        if (!out.isFinite() || !z1L.isFinite() || !z2L.isFinite()) {
+            z1L = 0.0; z2L = 0.0; out = 0.0
+        }
+        return out.toFloat()
+    }
+
+    fun processRight(raw: Float, enableSubSonic: Boolean): Float {
+        val x = if (raw.isFinite()) raw else 0f
+        var y = x - dcPrevInR + dcR * dcPrevOutR
+        if (!y.isFinite()) y = 0f
+        dcPrevInR = x
+        dcPrevOutR = y
+        if (!enableSubSonic) return y
+
+        val xd = y.toDouble()
+        var out = b0 * xd + z1R
+        z1R = b1 * xd - a1 * out + z2R
+        z2R = b2 * xd - a2 * out
+        if (!out.isFinite() || !z1R.isFinite() || !z2R.isFinite()) {
+            z1R = 0.0; z2R = 0.0; out = 0.0
+        }
+        return out.toFloat()
+    }
+
+    fun reset() {
+        dcPrevInL = 0f; dcPrevOutL = 0f
+        dcPrevInR = 0f; dcPrevOutR = 0f
+        z1L = 0.0; z2L = 0.0
+        z1R = 0.0; z2R = 0.0
+    }
+}
+
+/**
+ * Allocation-free real-time stereo L/R phase correlation estimator (-1.0 .. +1.0).
+ * +1.0 = Mono / perfectly in-phase, 0.0 = uncorrelated wide stereo, -1.0 = out-of-phase.
+ */
+class PhaseCorrelationEstimator {
+    private var sumLR = 0.0
+    private var sumLL = 0.0
+    private var sumRR = 0.0
+    private var smoothedCorrelation = 0f
+
+    fun updateBlock(left: FloatArray, right: FloatArray, frames: Int): Float {
+        val n = frames.coerceAtMost(minOf(left.size, right.size))
+        if (n <= 0) return smoothedCorrelation
+        var blkLR = 0.0
+        var blkLL = 0.0
+        var blkRR = 0.0
+        for (i in 0 until n) {
+            val l = if (left[i].isFinite()) left[i].toDouble() else 0.0
+            val r = if (right[i].isFinite()) right[i].toDouble() else 0.0
+            blkLR += l * r
+            blkLL += l * l
+            blkRR += r * r
+        }
+        // Exponential smoothing (~250ms window at typical buffer cadence)
+        val decay = 0.72
+        sumLR = sumLR * decay + blkLR * (1.0 - decay)
+        sumLL = sumLL * decay + blkLL * (1.0 - decay)
+        sumRR = sumRR * decay + blkRR * (1.0 - decay)
+        val denom = sqrt(sumLL * sumRR)
+        val raw = if (denom > 1e-9) {
+            (sumLR / denom).toFloat().coerceIn(-1f, 1f)
+        } else {
+            0f
+        }
+        smoothedCorrelation = if (raw.isFinite()) raw else 0f
+        return smoothedCorrelation
+    }
+
+    fun current(): Float = smoothedCorrelation
+
+    fun reset() {
+        sumLR = 0.0
+        sumLL = 0.0
+        sumRR = 0.0
+        smoothedCorrelation = 0f
+    }
+}
+

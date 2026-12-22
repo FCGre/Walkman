@@ -52,7 +52,7 @@ class NeoPlayerWidgetProvider : AppWidgetProvider() {
             spec: String,
             isPlaying: Boolean
         ) {
-            runCatching {
+            try {
                 context.getSharedPreferences(WIDGET_PREFS, Context.MODE_PRIVATE).edit {
                     putString(KEY_TITLE, title)
                     putString(KEY_ARTIST, artist)
@@ -67,6 +67,7 @@ class NeoPlayerWidgetProvider : AppWidgetProvider() {
                     val views = buildRemoteViews(context, title, artist, spec, isPlaying)
                     manager.updateAppWidget(ids, views)
                 }
+            } catch (_: Throwable) {
             }
         }
 

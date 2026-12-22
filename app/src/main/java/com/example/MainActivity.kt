@@ -70,6 +70,7 @@ import androidx.compose.material3.NavigationRailItemDefaults
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
+import androidx.compose.material3.minimumInteractiveComponentSize
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.DisposableEffect
@@ -1217,6 +1218,7 @@ private fun NeoPlayerApp(
                     onSetA = viewModel::setLoopPointA,
                     onSetB = viewModel::setLoopPointB,
                     onClearLoop = viewModel::clearAbLoop,
+                    onSaveLoopAsBookmark = viewModel::saveCurrentAbLoopAsBookmark,
                     onAddBookmark = viewModel::addBookmarkAtCurrentPosition,
                     onJumpToMs = viewModel::seekTo,
                     onDeleteBookmark = viewModel::deleteBookmark,
@@ -1335,6 +1337,8 @@ private fun NeoPlayerApp(
                     remainingMsFlow = viewModel.sleepTimerRemainingMs,
                     selectedMinFlow = viewModel.sleepTimerTotalMin,
                     endOfTrackFlow = viewModel.sleepTimerEndOfTrack,
+                    fadeCurveFlow = com.example.audio.AudioEngineBus.sleepFadeCurve,
+                    onSelectFadeCurve = viewModel::setSleepFadeCurve,
                     onSelectMinutes = { mins ->
                         viewModel.setSleepTimerMinutes(mins)
                         overlayState.dismissDialog()
@@ -1390,6 +1394,8 @@ private fun SleepTimerQuickDialog(
     remainingMsFlow: StateFlow<Long?>,
     selectedMinFlow: StateFlow<Int?>,
     endOfTrackFlow: StateFlow<Boolean>,
+    fadeCurveFlow: StateFlow<com.example.audio.SleepFadeCurve> = com.example.audio.AudioEngineBus.sleepFadeCurve,
+    onSelectFadeCurve: (com.example.audio.SleepFadeCurve) -> Unit = {},
     onSelectMinutes: (Int?) -> Unit,
     onSelectEndOfTrack: () -> Unit,
     onDismiss: () -> Unit
@@ -1397,6 +1403,8 @@ private fun SleepTimerQuickDialog(
     val remainingMs by remainingMsFlow.collectAsStateWithLifecycle()
     val selectedMin by selectedMinFlow.collectAsStateWithLifecycle()
     val endOfTrack by endOfTrackFlow.collectAsStateWithLifecycle()
+    val fadeCurve by fadeCurveFlow.collectAsStateWithLifecycle()
+    var customMinutes by remember { mutableStateOf(25) }
     val activeLabel = when {
         endOfTrack -> "ARMED // WILL PAUSE AFTER CURRENT TRACK"
         remainingMs != null -> {
@@ -1473,6 +1481,96 @@ private fun SleepTimerQuickDialog(
                         maxLines = 1,
                         softWrap = false
                     )
+                }
+
+                // Custom Minutes Stepper
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(6.dp),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    val stepShape = CutCornerShape(4.dp)
+                    Box(
+                        modifier = Modifier
+                            .minimumInteractiveComponentSize()
+                            .size(40.dp)
+                            .clip(stepShape)
+                            .background(PanelElevated)
+                            .border(1.dp, SteelBorder, stepShape)
+                            .clickable { customMinutes = (customMinutes - 5).coerceAtLeast(5) }
+                            .testTag("dialog_sleep_custom_minus"),
+                        contentAlignment = Alignment.Center
+                    ) {
+                        Text("-5", style = MaterialTheme.typography.labelMedium, color = BoneWhite)
+                    }
+                    Box(
+                        modifier = Modifier
+                            .weight(1f)
+                            .minimumInteractiveComponentSize()
+                            .height(40.dp)
+                            .clip(stepShape)
+                            .background(PanelElevated)
+                            .border(1.dp, NeonCyan.copy(alpha = 0.65f), stepShape)
+                            .clickable { onSelectMinutes(customMinutes) }
+                            .testTag("dialog_sleep_custom_apply"),
+                        contentAlignment = Alignment.Center
+                    ) {
+                        Text(
+                            text = stringResource(R.string.sleep_custom_apply, customMinutes),
+                            style = MaterialTheme.typography.labelLarge.copy(fontSize = 11.sp),
+                            color = NeonCyan,
+                            maxLines = 1
+                        )
+                    }
+                    Box(
+                        modifier = Modifier
+                            .minimumInteractiveComponentSize()
+                            .size(40.dp)
+                            .clip(stepShape)
+                            .background(PanelElevated)
+                            .border(1.dp, SteelBorder, stepShape)
+                            .clickable { customMinutes = (customMinutes + 5).coerceAtMost(180) }
+                            .testTag("dialog_sleep_custom_plus"),
+                        contentAlignment = Alignment.Center
+                    ) {
+                        Text("+5", style = MaterialTheme.typography.labelMedium, color = BoneWhite)
+                    }
+                }
+
+                // Fade-Out Curve Selector (LINEAR vs LOG)
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(6.dp),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Text(
+                        text = stringResource(R.string.sleep_fade_curve_label),
+                        style = MaterialTheme.typography.labelSmall,
+                        color = MutedSteel,
+                        modifier = Modifier.weight(1f)
+                    )
+                    com.example.audio.SleepFadeCurve.entries.forEach { curve ->
+                        val activeCurve = fadeCurve == curve
+                        val cShape = CutCornerShape(4.dp)
+                        Box(
+                            modifier = Modifier
+                                .minimumInteractiveComponentSize()
+                                .clip(cShape)
+                                .background(if (activeCurve) NeonCyan else PanelElevated)
+                                .border(1.dp, if (activeCurve) BoneWhite else SteelBorder, cShape)
+                                .clickable { onSelectFadeCurve(curve) }
+                                .padding(horizontal = 10.dp, vertical = 6.dp)
+                                .testTag("dialog_sleep_curve_${curve.id}"),
+                            contentAlignment = Alignment.Center
+                        ) {
+                            Text(
+                                text = curve.label,
+                                style = MaterialTheme.typography.labelSmall,
+                                color = if (activeCurve) VoidBlack else BoneWhite,
+                                maxLines = 1
+                            )
+                        }
+                    }
                 }
             }
         },
@@ -1667,6 +1765,7 @@ private fun NeoTabContent(
                 onToggleNightModeDrc = viewModel::toggleNightModeDrc,
                 onSelectReplayGainMode = viewModel::updateReplayGainMode,
                 onToggleLoudnessContour = viewModel::toggleLoudnessContour,
+                onToggleSubSonicFilter = viewModel::toggleSubSonicFilter,
                 onDeEsserChange = viewModel::updateDeEsserAmount,
                 onOpenSpeedPicker = onOpenSpeedPicker,
                 onResetSpeed = viewModel::resetPlaybackSpeed,
@@ -1677,30 +1776,45 @@ private fun NeoTabContent(
                 onSaveDspSlot = viewModel::saveDspSlot,
                 onLoadDspSlot = viewModel::loadDspSlot,
                 onClearDspSlot = viewModel::clearDspSlot,
+                hasActiveTrackForBind = uiState.currentTrack != null,
+                isCurrentPresetBoundToTrack = uiState.currentTrack?.id?.let {
+                    com.example.audio.AudioEngineBus.perTrackPresetMap[it] == dspConfig.eqPresetId
+                } == true,
+                onBindPresetToTrack = viewModel::bindCurrentPresetToCurrentTrack,
                 modifier = Modifier.padding(bottom = nonDeckBottomPad)
             )
 
-            KuroTab.QUEUE -> QueueScreen(
-                queue = uiState.queueTracks,
-                currentTrackId = uiState.currentTrackId,
-                isPlaying = uiState.isPlaying,
-                shuffleEnabled = uiState.shuffleEnabled,
-                repeatMode = uiState.repeatMode,
-                onJumpToTrack = { track ->
-                    viewModel.selectAndPlayTrack(track)
-                    onNavigateToTab(KuroTab.DECK)
-                },
-                onMoveQueueItem = viewModel::moveQueueItem,
-                onRemoveFromQueue = viewModel::removeFromQueue,
-                onEditTrackTags = onEditTrackTags,
-                onToggleShuffle = viewModel::toggleShuffle,
-                onReshuffleQueue = viewModel::reshuffleQueue,
-                onCycleRepeat = viewModel::cycleRepeatMode,
-                undoRemovedTitle = uiState.undoRemovedQueueTitle,
-                onUndoRemove = viewModel::undoRemoveFromQueue,
-                onDismissUndo = viewModel::dismissUndoRemoveFromQueue,
-                modifier = Modifier.padding(bottom = nonDeckBottomPad)
-            )
+            KuroTab.QUEUE -> {
+                val recentTracks = remember(uiState.recentlyPlayedIds, uiState.tracks) {
+                    val map = uiState.tracks.associateBy { it.id }
+                    uiState.recentlyPlayedIds.mapNotNull { map[it] }.take(12)
+                }
+                QueueScreen(
+                    queue = uiState.queueTracks,
+                    currentTrackId = uiState.currentTrackId,
+                    isPlaying = uiState.isPlaying,
+                    shuffleEnabled = uiState.shuffleEnabled,
+                    repeatMode = uiState.repeatMode,
+                    onJumpToTrack = { track ->
+                        viewModel.selectAndPlayTrack(track)
+                        onNavigateToTab(KuroTab.DECK)
+                    },
+                    onMoveQueueItem = viewModel::moveQueueItem,
+                    onRemoveFromQueue = viewModel::removeFromQueue,
+                    onEditTrackTags = onEditTrackTags,
+                    onToggleShuffle = viewModel::toggleShuffle,
+                    onReshuffleQueue = viewModel::reshuffleQueue,
+                    onCycleRepeat = viewModel::cycleRepeatMode,
+                    undoRemovedTitle = uiState.undoRemovedQueueTitle,
+                    onUndoRemove = viewModel::undoRemoveFromQueue,
+                    onDismissUndo = viewModel::dismissUndoRemoveFromQueue,
+                    recentTracks = recentTracks,
+                    clearedQueueCount = uiState.clearedQueueCount,
+                    onClearQueue = viewModel::clearQueueKeepCurrent,
+                    onRestoreClearedQueue = viewModel::restoreClearedQueue,
+                    modifier = Modifier.padding(bottom = nonDeckBottomPad)
+                )
+            }
         }
     }
     }

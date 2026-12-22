@@ -128,7 +128,9 @@ data class KuroDeckUiState(
     val bookmarks: List<TrackBookmark> = emptyList(),
     val playStats: Map<String, TrackPlayStat> = emptyMap(),
     val tagOverrides: Map<String, TrackTagOverride> = emptyMap(),
-    val undoRemovedQueueTitle: String? = null
+    val undoRemovedQueueTitle: String? = null,
+    val recentlyPlayedIds: List<String> = emptyList(),
+    val clearedQueueCount: Int = 0
 )
 
 @OptIn(ExperimentalCoroutinesApi::class)
@@ -203,6 +205,9 @@ class KuroDeckViewModel(
     private val _pendingShortcutAction = MutableStateFlow<String?>(null)
     val pendingShortcutAction: StateFlow<String?> = _pendingShortcutAction.asStateFlow()
     private var appliedPerTrackSpeedTrackId: String? = null
+    private var appliedPerTrackPresetTrackId: String? = null
+    private var preBindPresetSnapshot: EqPreset? = null
+    private var lastClearedQueueIds: List<String> = emptyList()
 
     fun submitShortcutAction(action: String?) {
         if (!action.isNullOrBlank()) {
@@ -586,6 +591,9 @@ class KuroDeckViewModel(
             AudioEngineBus.setLyricFontScale(startupPrefs.lyricFontScale)
             AudioEngineBus.setLyricHighContrast(startupPrefs.lyricHighContrast)
             AudioEngineBus.perTrackSpeedMap = startupPrefs.perTrackSpeedMap
+            AudioEngineBus.perTrackPresetMap = startupPrefs.perTrackPresetMap
+            AudioEngineBus.savedAbLoops = startupPrefs.savedAbLoops
+            AudioEngineBus.setSleepFadeCurve(com.example.audio.SleepFadeCurve.fromId(startupPrefs.sleepFadeCurveId))
             AudioEngineBus.shuffleEnabled = savedShuffle
             syncAppSettingsToBus(savedAppSettings)
             AudioEngineBus.setDspConfig(effectiveDsp)
@@ -1720,13 +1728,68 @@ class KuroDeckViewModel(
             applyPlaybackParameters(updated)
         }
 
+        // Per-track bound DSP preset auto-apply & restore
+        val boundPresetId = AudioEngineBus.perTrackPresetMap[track.id]
+        val allPresets = DspConfig.PRESETS + _uiState.value.customEqPresets
+        if (boundPresetId != null) {
+            val targetPreset = allPresets.firstOrNull { it.id == boundPresetId }
+            if (targetPreset != null) {
+                if (appliedPerTrackPresetTrackId == null) {
+                    val curDsp = AudioEngineBus.currentConfigSnapshot
+                    preBindPresetSnapshot = EqPreset(
+                        id = curDsp.eqPresetId,
+                        name = "PREV",
+                        tag = "PREV",
+                        bandsDb = curDsp.bandGainsDb,
+                        preampDb = curDsp.preampDb,
+                        stereoWidth = curDsp.stereoWidth,
+                        tapeWarmth = curDsp.tapeWarmth
+                    )
+                }
+                appliedPerTrackPresetTrackId = track.id
+                dspManager.updateAndPersistDebounced(_uiState.value.activeOutputRoute) { cur ->
+                    cur.copy(
+                        pureDirectBypass = false,
+                        eqEnabled = true,
+                        eqPresetId = targetPreset.id,
+                        bandGainsDb = targetPreset.bandsDb,
+                        preampDb = targetPreset.preampDb,
+                        stereoWidth = targetPreset.stereoWidth,
+                        tapeWarmth = targetPreset.tapeWarmth
+                    )
+                }
+            }
+        } else if (appliedPerTrackPresetTrackId != null && appliedPerTrackPresetTrackId != track.id) {
+            val restore = preBindPresetSnapshot
+            appliedPerTrackPresetTrackId = null
+            preBindPresetSnapshot = null
+            if (restore != null) {
+                dspManager.updateAndPersistDebounced(_uiState.value.activeOutputRoute) { cur ->
+                    cur.copy(
+                        eqPresetId = restore.id,
+                        bandGainsDb = restore.bandsDb,
+                        preampDb = restore.preampDb,
+                        stereoWidth = restore.stereoWidth,
+                        tapeWarmth = restore.tapeWarmth
+                    )
+                }
+            }
+        }
+
+        val restoredLoop = AudioEngineBus.savedAbLoops[track.id]
+            ?.takeIf { (a, b) -> b > a + 300L && b <= track.durationMs }
+
         _playbackPositionMs.value = 0L
         _uiState.update {
+            val nextRecent = (listOf(track.id) + it.recentlyPlayedIds.filterNot { id -> id == track.id }).take(20)
             it.copy(
                 currentTrackId = track.id,
                 currentTrack = track,
                 trackChangeDirection = direction,
-                durationMs = track.durationMs
+                durationMs = track.durationMs,
+                loopPointAMs = restoredLoop?.first,
+                loopPointBMs = restoredLoop?.second,
+                recentlyPlayedIds = nextRecent
             )
         }
 
@@ -1866,6 +1929,64 @@ class KuroDeckViewModel(
         undoBannerJob = null
         if (_uiState.value.undoRemovedQueueTitle != null) {
             _uiState.update { it.copy(undoRemovedQueueTitle = null) }
+        }
+    }
+
+    fun clearQueueKeepCurrent() {
+        val state = _uiState.value
+        val curId = state.currentTrackId ?: return
+        val oldIds = state.queueTrackIds.ifEmpty { state.tracks.map { it.id } }
+        if (oldIds.size <= 1) return
+        lastClearedQueueIds = oldIds
+        val kept = listOf(curId)
+        val keptTracks = resolveQueueTracks(state.tracks, kept)
+        _uiState.update {
+            it.copy(
+                queueTrackIds = kept,
+                queueTracks = keptTracks,
+                clearedQueueCount = oldIds.size,
+                statusBanner = "QUEUE CLEARED (${oldIds.size})"
+            )
+        }
+        val ctrl = activeControllerOrNull()
+        if (ctrl != null && keptTracks.isNotEmpty()) {
+            queueWindow.syncWindow(
+                controller = ctrl,
+                tracks = keptTracks,
+                startTrackId = curId,
+                autoPlay = state.isPlaying,
+                startPositionMs = _playbackPositionMs.value
+            )
+        }
+    }
+
+    fun restoreClearedQueue() {
+        val savedIds = lastClearedQueueIds
+        if (savedIds.isEmpty()) return
+        lastClearedQueueIds = emptyList()
+        val state = _uiState.value
+        val restoredTracks = resolveQueueTracks(state.tracks, savedIds)
+        if (restoredTracks.isEmpty()) {
+            _uiState.update { it.copy(clearedQueueCount = 0) }
+            return
+        }
+        _uiState.update {
+            it.copy(
+                queueTrackIds = restoredTracks.map { t -> t.id },
+                queueTracks = restoredTracks,
+                clearedQueueCount = 0,
+                statusBanner = "QUEUE RESTORED (${restoredTracks.size})"
+            )
+        }
+        val ctrl = activeControllerOrNull()
+        if (ctrl != null) {
+            queueWindow.syncWindow(
+                controller = ctrl,
+                tracks = restoredTracks,
+                startTrackId = state.currentTrackId ?: restoredTracks.first().id,
+                autoPlay = state.isPlaying,
+                startPositionMs = _playbackPositionMs.value
+            )
         }
     }
 
@@ -2179,7 +2300,16 @@ class KuroDeckViewModel(
             excludedFolders = state.excludedFolders,
             minTrackDurationSec = state.minTrackDurationSec,
             shuffleEnabled = state.shuffleEnabled,
-            repeatMode = state.repeatMode
+            repeatMode = state.repeatMode,
+            dspSlotA = AudioEngineBus.dspSlotA.value,
+            dspSlotB = AudioEngineBus.dspSlotB.value,
+            activeDspSlot = AudioEngineBus.activeDspSlot.value,
+            perTrackSpeedMap = AudioEngineBus.perTrackSpeedMap,
+            perTrackPresetMap = AudioEngineBus.perTrackPresetMap,
+            lyricFontScale = AudioEngineBus.lyricFontScale.value,
+            lyricHighContrast = AudioEngineBus.lyricHighContrast.value,
+            savedAbLoops = AudioEngineBus.savedAbLoops,
+            sleepFadeCurveId = AudioEngineBus.sleepFadeCurve.value.id
         )
     }
 
@@ -2203,6 +2333,13 @@ class KuroDeckViewModel(
     private suspend fun applyRestoredBackupPayload(payload: com.example.data.WalkmanBackupPayload, sourceLabel: String) {
         prefs.restoreFromBackup(payload)
         withContext(Dispatchers.IO) { libraryRepository.restoreFromBackup(payload) }
+        AudioEngineBus.publishDspSlots(payload.dspSlotA, payload.dspSlotB, payload.activeDspSlot)
+        AudioEngineBus.perTrackSpeedMap = payload.perTrackSpeedMap
+        AudioEngineBus.perTrackPresetMap = payload.perTrackPresetMap
+        AudioEngineBus.setLyricFontScale(payload.lyricFontScale)
+        AudioEngineBus.setLyricHighContrast(payload.lyricHighContrast)
+        AudioEngineBus.savedAbLoops = payload.savedAbLoops
+        AudioEngineBus.setSleepFadeCurve(com.example.audio.SleepFadeCurve.fromId(payload.sleepFadeCurveId))
         AudioEngineBus.shuffleEnabled = payload.shuffleEnabled
         syncAppSettingsToBus(payload.appSettings)
         AudioEngineBus.setDspConfig(payload.dspConfig)
@@ -2314,6 +2451,11 @@ class KuroDeckViewModel(
         sleepTimer.setEndOfTrack(
             onStatusMessage = { msg -> _uiState.update { it.copy(statusBanner = msg) } }
         )
+    }
+
+    fun setSleepFadeCurve(curve: com.example.audio.SleepFadeCurve) {
+        AudioEngineBus.setSleepFadeCurve(curve)
+        safeScope.launch { prefs.saveSleepFadeCurve(curve.id) }
     }
 
     // --- Transport Controls ---
@@ -3156,6 +3298,32 @@ class KuroDeckViewModel(
         }
     }
 
+    fun toggleSubSonicFilter() {
+        WalkmanSfxEngine.switchClick()
+        dspManager.updateAndPersistDebounced(_uiState.value.activeOutputRoute, immediateDiskSave = true) {
+            it.copy(subSonicFilterEnabled = !it.subSonicFilterEnabled)
+        }
+    }
+
+    fun bindCurrentPresetToCurrentTrack() {
+        val track = _uiState.value.currentTrack ?: return
+        val presetId = AudioEngineBus.currentConfigSnapshot.eqPresetId
+        val existing = AudioEngineBus.perTrackPresetMap[track.id]
+        val nextMap = if (existing == presetId) {
+            AudioEngineBus.perTrackPresetMap - track.id
+        } else {
+            AudioEngineBus.perTrackPresetMap + (track.id to presetId)
+        }
+        AudioEngineBus.perTrackPresetMap = nextMap
+        appliedPerTrackPresetTrackId = if (existing == presetId) null else track.id
+        _uiState.update {
+            it.copy(
+                statusBanner = if (existing == presetId) "PRESET UNBOUND" else "PRESET BOUND // ${presetId.uppercase()}"
+            )
+        }
+        safeScope.launch { prefs.savePerTrackPresetMap(nextMap) }
+    }
+
     fun updateDeEsserAmount(amount: Float) {
         dspManager.updateAndPersistDebounced(_uiState.value.activeOutputRoute) {
             it.copy(deEsserAmount = amount.coerceIn(0f, 1f))
@@ -3291,6 +3459,7 @@ class KuroDeckViewModel(
             val nextB = state.loopPointBMs?.takeIf { it > pos + 300L }
             state.copy(loopPointAMs = pos, loopPointBMs = nextB)
         }
+        persistCurrentAbLoop()
     }
 
     fun setLoopPointB() {
@@ -3303,10 +3472,46 @@ class KuroDeckViewModel(
                 state.copy(statusBanner = "SET POINT B AFTER POINT A")
             }
         }
+        persistCurrentAbLoop()
     }
 
     fun clearAbLoop() {
         _uiState.update { it.copy(loopPointAMs = null, loopPointBMs = null) }
+        persistCurrentAbLoop()
+    }
+
+    private fun persistCurrentAbLoop() {
+        val state = _uiState.value
+        val trackId = state.currentTrackId ?: return
+        val a = state.loopPointAMs
+        val b = state.loopPointBMs
+        val nextMap = if (a != null && b != null && b > a + 300L) {
+            AudioEngineBus.savedAbLoops + (trackId to (a to b))
+        } else {
+            AudioEngineBus.savedAbLoops - trackId
+        }
+        if (nextMap != AudioEngineBus.savedAbLoops) {
+            AudioEngineBus.savedAbLoops = nextMap
+            safeScope.launch { prefs.saveSavedAbLoops(nextMap) }
+        }
+    }
+
+    fun saveCurrentAbLoopAsBookmark() {
+        val state = _uiState.value
+        val track = state.currentTrack ?: return
+        val a = state.loopPointAMs ?: return
+        val b = state.loopPointBMs ?: return
+        if (b <= a + 300L) return
+        val label = "LOOP ${com.example.ui.components.formatTimecode(a)}–${com.example.ui.components.formatTimecode(b)}"
+        val bm = TrackBookmark(
+            id = UUID.randomUUID().toString(),
+            trackId = track.id,
+            positionMs = a,
+            label = label
+        )
+        val updated = (state.bookmarks + bm).sortedBy { it.positionMs }
+        _uiState.update { it.copy(bookmarks = updated, statusBanner = "LOOP BOOKMARKED // $label") }
+        safeScope.launch(Dispatchers.IO) { libraryRepository.upsertBookmark(bm) }
     }
 
     /**

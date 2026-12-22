@@ -65,6 +65,7 @@ import com.example.ui.components.AnimatedMiniEqBars
 import com.example.ui.components.CyberBadge
 import com.example.ui.components.CyberMarqueeText
 import com.example.ui.components.CyberPanel
+import com.example.ui.components.QueueHistorySection
 import com.example.ui.components.cyberCutShape
 import com.example.ui.components.formatDurationShort
 import com.example.ui.theme.BoneWhite
@@ -93,6 +94,10 @@ fun QueueScreen(
     undoRemovedTitle: String? = null,
     onUndoRemove: () -> Unit = {},
     onDismissUndo: () -> Unit = {},
+    recentTracks: List<AudioTrack> = emptyList(),
+    clearedQueueCount: Int = 0,
+    onClearQueue: () -> Unit = {},
+    onRestoreClearedQueue: () -> Unit = {},
     modifier: Modifier = Modifier
 ) {
     val activeIdx = queue.indexOfFirst { it.id == currentTrackId }
@@ -175,8 +180,30 @@ fun QueueScreen(
                             tint = if (repeatMode != Player.REPEAT_MODE_OFF) CyberYellow else MutedSteel
                         )
                     }
+                    if (queue.size > 1) {
+                        IconButton(
+                            onClick = onClearQueue,
+                            modifier = Modifier
+                                .size(48.dp)
+                                .testTag("queue_clear_button")
+                        ) {
+                            Icon(
+                                imageVector = WalkmanIcons.DeleteOutline,
+                                contentDescription = stringResource(R.string.queue_clear_cd),
+                                tint = KatanaCrimson
+                            )
+                        }
+                    }
                 }
             }
+
+            QueueHistorySection(
+                canRestoreClearedQueue = clearedQueueCount > 0,
+                clearedQueueCount = clearedQueueCount,
+                recentTracks = recentTracks,
+                onRestoreClearedQueue = onRestoreClearedQueue,
+                onPlayRecent = onJumpToTrack
+            )
 
             val listState = rememberLazyListState()
             val haptics = LocalHapticFeedback.current

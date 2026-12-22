@@ -72,6 +72,7 @@ import com.example.ui.components.DspStereoCalibrationCard
 import com.example.ui.components.DspTonePrecisionCard
 import com.example.ui.components.DualStereoVuBar
 import com.example.ui.components.EqResponseCurveCanvas
+import com.example.ui.components.PhaseCorrelationMeter
 import com.example.ui.components.WalkmanSlider
 import com.example.ui.components.rememberCyberHaptics
 import com.example.ui.theme.BoneWhite
@@ -120,6 +121,7 @@ fun DspConsoleScreen(
     onToggleNightModeDrc: () -> Unit = {},
     onSelectReplayGainMode: (com.example.model.ReplayGainMode) -> Unit = {},
     onToggleLoudnessContour: () -> Unit = {},
+    onToggleSubSonicFilter: () -> Unit = {},
     onDeEsserChange: (Float) -> Unit = {},
     onOpenSpeedPicker: () -> Unit,
     onResetSpeed: () -> Unit,
@@ -130,6 +132,9 @@ fun DspConsoleScreen(
     onSaveDspSlot: (String) -> Unit = {},
     onLoadDspSlot: (String) -> Unit = {},
     onClearDspSlot: (String) -> Unit = {},
+    isCurrentPresetBoundToTrack: Boolean = false,
+    hasActiveTrackForBind: Boolean = false,
+    onBindPresetToTrack: () -> Unit = {},
     modifier: Modifier = Modifier
 ) {
     val haptics = rememberCyberHaptics()
@@ -231,6 +236,9 @@ fun DspConsoleScreen(
                 onLoadSlot = onLoadDspSlot,
                 onClearSlot = onClearDspSlot
             )
+
+            // Live Stereo L/R Phase Correlation Meter (-1.0 .. +1.0)
+            PhaseCorrelationMeter()
 
             val primaryEqColumn: @Composable () -> Unit = {
                 // Pure Direct Master Bypass Switch (resting baseline in Custom default; glowing Cyan when Pure Direct engaged)
@@ -415,6 +423,39 @@ fun DspConsoleScreen(
                             )
                         }
 
+                        if (hasActiveTrackForBind) {
+                            Row(
+                                modifier = Modifier
+                                    .height(36.dp)
+                                    .clip(actionShape)
+                                    .background(if (isCurrentPresetBoundToTrack) SignalGreen.copy(alpha = 0.22f) else PanelElevated)
+                                    .border(
+                                        1.dp,
+                                        if (isCurrentPresetBoundToTrack) SignalGreen else NeonCyan.copy(alpha = 0.65f),
+                                        actionShape
+                                    )
+                                    .clickable {
+                                        haptics.heavyToggle()
+                                        onBindPresetToTrack()
+                                    }
+                                    .padding(horizontal = 10.dp)
+                                    .testTag("dsp_bind_preset_track_button"),
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(4.dp)
+                            ) {
+                                Text(
+                                    text = stringResource(
+                                        if (isCurrentPresetBoundToTrack) R.string.dsp_preset_bound_track
+                                        else R.string.dsp_bind_preset_track
+                                    ),
+                                    style = MaterialTheme.typography.labelSmall,
+                                    color = if (isCurrentPresetBoundToTrack) SignalGreen else NeonCyan,
+                                    maxLines = 1,
+                                    softWrap = false
+                                )
+                            }
+                        }
+
                         // Export Current EQ Curve as AutoEQ .TXT
                         Row(
                             modifier = Modifier
@@ -516,11 +557,12 @@ fun DspConsoleScreen(
                 onToggleMonoDownmix = onToggleMonoDownmix
             )
 
-            // ReplayGain Mode (TRACK / ALBUM / AUTO), Loudness Contour & De-Esser
+            // ReplayGain Mode (TRACK / ALBUM / AUTO), Loudness Contour, Sub-Sonic 20 Hz HPF & De-Esser
             DspTonePrecisionCard(
                 dspConfig = dspConfig,
                 onSelectReplayGainMode = onSelectReplayGainMode,
                 onToggleLoudnessContour = onToggleLoudnessContour,
+                onToggleSubSonicFilter = onToggleSubSonicFilter,
                 onDeEsserChange = onDeEsserChange
             )
 

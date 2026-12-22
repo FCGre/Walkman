@@ -65,8 +65,11 @@ class SleepTimerController(
             while (isActive) {
                 val remaining = (endTime - System.currentTimeMillis()).coerceAtLeast(0L)
                 if (remaining <= SLEEP_FADE_DURATION_MS) {
-                    AudioEngineBus.sleepFadeGain = (remaining.toFloat() / SLEEP_FADE_DURATION_MS.toFloat())
-                        .coerceIn(0f, 1f)
+                    val ratio = remaining.toFloat() / SLEEP_FADE_DURATION_MS.toFloat()
+                    AudioEngineBus.sleepFadeGain = com.example.audio.SleepTimerFadeMath.computeGain(
+                        remainingRatio = ratio,
+                        curve = AudioEngineBus.sleepFadeCurve.value
+                    )
                 } else {
                     AudioEngineBus.sleepFadeGain = 1.0f
                 }

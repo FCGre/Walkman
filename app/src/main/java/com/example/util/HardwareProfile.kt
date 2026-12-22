@@ -212,7 +212,7 @@ object HardwareProfile {
         val oemFamily = detectOemFamily()
         val am = appCtx.getSystemService(Context.ACTIVITY_SERVICE) as? ActivityManager
         val memInfo = ActivityManager.MemoryInfo()
-        runCatching { am?.getMemoryInfo(memInfo) }
+        try { am?.getMemoryInfo(memInfo) } catch (_: Throwable) {}
         val totalRamGb = if (memInfo.totalMem > 0L) {
             (memInfo.totalMem.toDouble() / (1024.0 * 1024.0 * 1024.0)).toFloat()
         } else {
@@ -258,7 +258,7 @@ object HardwareProfile {
         )
 
         // Observe live Battery Saver changes
-        runCatching {
+        try {
             val receiver = object : BroadcastReceiver() {
                 override fun onReceive(ctx: Context?, intent: Intent?) {
                     refreshPowerAndThermalState()
@@ -271,11 +271,12 @@ object HardwareProfile {
                 @Suppress("DEPRECATION")
                 appCtx.registerReceiver(receiver, filter)
             }
+        } catch (_: Throwable) {
         }
 
         // Observe live Thermal Status changes (API 29+)
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q && pm != null) {
-            runCatching {
+            try {
                 val listener = PowerManager.OnThermalStatusChangedListener { status ->
                     val throttled = status >= PowerManager.THERMAL_STATUS_MODERATE
                     val severe = status >= PowerManager.THERMAL_STATUS_SEVERE
@@ -288,6 +289,7 @@ object HardwareProfile {
                 }
                 thermalListener = listener
                 pm.addThermalStatusListener(listener)
+            } catch (_: Throwable) {
             }
         }
     }

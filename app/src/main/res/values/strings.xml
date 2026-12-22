@@ -477,4 +477,23 @@
     <string name="shortcut_radio_long">Smart Radio</string>
     <string name="shortcut_dsp_short">DSP Core</string>
     <string name="shortcut_dsp_long">Open DSP Core</string>
+    <string name="action_delete">DELETE</string>
+    <string name="dsp_phase_title">STEREO PHASE CORRELATION</string>
+    <string name="dsp_phase_out">OUT OF PHASE</string>
+    <string name="dsp_phase_wide">WIDE STEREO</string>
+    <string name="dsp_phase_ok">MONO SAFE</string>
+    <string name="dsp_sub_sonic_title">SUB-SONIC 20 HZ FILTER</string>
+    <string name="dsp_sub_sonic_sub">DC offset removal &amp; 2nd-order Butterworth rumble cut</string>
+    <string name="dsp_bind_preset_track">BIND TRACK</string>
+    <string name="dsp_preset_bound_track">BOUND ✓</string>
+    <string name="vault_dups_title">DUPLICATE FINDER</string>
+    <string name="vault_dups_empty">No duplicate tracks found in library.</string>
+    <string name="vault_dups_keep">BEST</string>
+    <string name="vault_dups_clean_all">CLEAN ALL (%d)</string>
+    <string name="queue_restore_cleared_label">Cleared queue (%d tracks)</string>
+    <string name="queue_recent_title">RECENTLY PLAYED</string>
+    <string name="queue_clear_cd">Clear queue</string>
+    <string name="ab_save_loop_bookmark">SAVE LOOP %1$s–%2$s AS BOOKMARK</string>
+    <string name="sleep_custom_apply">SET %d MIN</string>
+    <string name="sleep_fade_curve_label">FADE CURVE</string>
 </resources>

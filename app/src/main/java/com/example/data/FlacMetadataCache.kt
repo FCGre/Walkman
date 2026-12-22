@@ -73,7 +73,7 @@ object FlacMetadataCache {
         } catch (_: Exception) {
             // Self-heal on corrupt cache
             entries.clear()
-            runCatching { file.delete() }
+            try { file.delete() } catch (_: Exception) {}
         }
     }
 
@@ -121,14 +121,14 @@ object FlacMetadataCache {
                 tmp.delete()
             }
         } catch (_: Exception) {
-            runCatching { tmp.delete() }
+            try { tmp.delete() } catch (_: Exception) {}
         }
     }
 
     fun clear(context: Context) {
         entries.clear()
         dirty.set(false)
-        runCatching { File(context.cacheDir, CACHE_FILENAME).delete() }
-        runCatching { File(context.cacheDir, "$CACHE_FILENAME.tmp").delete() }
+        try { File(context.cacheDir, CACHE_FILENAME).delete() } catch (_: Exception) {}
+        try { File(context.cacheDir, "$CACHE_FILENAME.tmp").delete() } catch (_: Exception) {}
     }
 }

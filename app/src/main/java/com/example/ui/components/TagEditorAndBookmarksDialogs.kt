@@ -83,6 +83,7 @@ fun AbLoopAndBookmarksDialog(
     onSetA: () -> Unit,
     onSetB: () -> Unit,
     onClearLoop: () -> Unit,
+    onSaveLoopAsBookmark: () -> Unit = {},
     onAddBookmark: (String?) -> Unit,
     onJumpToMs: (Long) -> Unit,
     onDeleteBookmark: (String) -> Unit,
@@ -152,6 +153,23 @@ fun AbLoopAndBookmarksDialog(
                             onClearLoop()
                         },
                         modifier = Modifier.weight(0.65f).testTag("ab_clear")
+                    )
+                }
+
+                if (loopPointAMs != null && loopPointBMs != null && loopPointBMs > loopPointAMs) {
+                    LoopActionChip(
+                        label = stringResource(
+                            R.string.ab_save_loop_bookmark,
+                            formatTimecode(loopPointAMs),
+                            formatTimecode(loopPointBMs)
+                        ),
+                        active = true,
+                        activeColor = CyberYellow,
+                        onClick = {
+                            haptics.heavyToggle()
+                            onSaveLoopAsBookmark()
+                        },
+                        modifier = Modifier.fillMaxWidth().testTag("ab_save_bookmark")
                     )
                 }
 

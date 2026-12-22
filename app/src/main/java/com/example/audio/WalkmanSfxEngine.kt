@@ -203,9 +203,10 @@ object WalkmanSfxEngine {
         } catch (_: Throwable) {
             // Best-effort fallback; never crash UI or audio playback
         } finally {
-            runCatching {
+            try {
                 track?.stop()
                 track?.release()
+            } catch (_: Throwable) {
             }
         }
     }

@@ -16,6 +16,7 @@ import androidx.core.content.edit
 import androidx.media3.common.Player
 import com.example.MainActivity
 import com.example.R
+import com.example.audio.AudioEngineBus
 import com.example.audio.CyberPlaybackService
 import java.io.File
 
@@ -40,6 +41,7 @@ class WalkmanExpandedWidgetProvider : AppWidgetProvider() {
         val isFavorite = prefs.getBoolean(KEY_FAVORITE, false)
         val shuffleEnabled = prefs.getBoolean(KEY_SHUFFLE, false)
         val repeatMode = prefs.getInt(KEY_REPEAT, Player.REPEAT_MODE_OFF)
+        val isRawBypass = prefs.getBoolean(KEY_RAW_BYPASS, false)
 
         for (appWidgetId in appWidgetIds) {
             appWidgetManager.updateAppWidget(
@@ -54,7 +56,8 @@ class WalkmanExpandedWidgetProvider : AppWidgetProvider() {
                     isPlaying = isPlaying,
                     isFavorite = isFavorite,
                     shuffleEnabled = shuffleEnabled,
-                    repeatMode = repeatMode
+                    repeatMode = repeatMode,
+                    isRawBypass = isRawBypass
                 )
             )
         }
@@ -82,9 +85,10 @@ class WalkmanExpandedWidgetProvider : AppWidgetProvider() {
             isPlaying: Boolean,
             isFavorite: Boolean,
             shuffleEnabled: Boolean,
-            repeatMode: Int
+            repeatMode: Int,
+            isRawBypass: Boolean = AudioEngineBus.currentConfigSnapshot.pureDirectBypass
         ) {
-            runCatching {
+            try {
                 context.getSharedPreferences(WIDGET_PREFS, Context.MODE_PRIVATE).edit {
                     putString(KEY_TITLE, title)
                     putString(KEY_ARTIST, artist)
@@ -95,6 +99,7 @@ class WalkmanExpandedWidgetProvider : AppWidgetProvider() {
                     putBoolean(KEY_FAVORITE, isFavorite)
                     putBoolean(KEY_SHUFFLE, shuffleEnabled)
                     putInt(KEY_REPEAT, repeatMode)
+                    putBoolean(KEY_RAW_BYPASS, isRawBypass)
                 }
 
                 val manager = AppWidgetManager.getInstance(context)
@@ -111,12 +116,16 @@ class WalkmanExpandedWidgetProvider : AppWidgetProvider() {
                         isPlaying = isPlaying,
                         isFavorite = isFavorite,
                         shuffleEnabled = shuffleEnabled,
-                        repeatMode = repeatMode
+                        repeatMode = repeatMode,
+                        isRawBypass = isRawBypass
                     )
                     manager.updateAppWidget(ids, views)
                 }
+            } catch (_: Throwable) {
             }
         }
+
+        private const val KEY_RAW_BYPASS = "is_raw_bypass"
 
         private fun buildRemoteViews(
             context: Context,
@@ -128,12 +137,18 @@ class WalkmanExpandedWidgetProvider : AppWidgetProvider() {
             isPlaying: Boolean,
             isFavorite: Boolean,
             shuffleEnabled: Boolean,
-            repeatMode: Int
+            repeatMode: Int,
+            isRawBypass: Boolean = AudioEngineBus.currentConfigSnapshot.pureDirectBypass
         ): RemoteViews {
             val views = RemoteViews(context.packageName, R.layout.widget_walkman_expanded)
             views.setTextViewText(R.id.expanded_widget_title, title.uppercase())
             views.setTextViewText(R.id.expanded_widget_artist, artist.uppercase())
             views.setTextViewText(R.id.expanded_widget_spec, spec.uppercase())
+            views.setTextViewText(R.id.expanded_widget_signal_badge, if (isRawBypass) "RAW" else "DSP")
+            views.setTextColor(
+                R.id.expanded_widget_signal_badge,
+                if (isRawBypass) 0xFF00E5FF.toInt() else 0xFFFFD600.toInt()
+            )
             val lyricDisplay = if (lyricLine.isNotBlank()) "♪ $lyricLine" else "♪ ${spec.uppercase()}"
             views.setTextViewText(R.id.expanded_widget_lyric, lyricDisplay)
 
