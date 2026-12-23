@@ -22,10 +22,14 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.lazy.rememberLazyListState
+import androidx.compose.foundation.shape.CutCornerShape
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.minimumInteractiveComponentSize
 import com.example.ui.icons.WalkmanIcons
 import androidx.compose.material3.Icon
@@ -72,6 +76,7 @@ import com.example.ui.components.QueueHistorySection
 import com.example.ui.components.cyberCutShape
 import com.example.ui.components.formatDurationShort
 import com.example.ui.theme.BoneWhite
+import com.example.ui.theme.ChassisDark
 import com.example.ui.theme.CyberYellow
 import com.example.ui.theme.DimSteel
 import com.example.ui.theme.KatanaCrimson
@@ -121,29 +126,11 @@ fun QueueScreen(
                 .padding(horizontal = if (compactWidth) 10.dp else 14.dp, vertical = 10.dp),
             verticalArrangement = Arrangement.spacedBy(10.dp)
         ) {
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.spacedBy(8.dp),
-                verticalAlignment = Alignment.CenterVertically
-            ) {
-                Column(modifier = Modifier.weight(1f)) {
-                    Text(
-                        text = stringResource(R.string.queue_title),
-                        style = MaterialTheme.typography.headlineLarge.copy(
-                            fontSize = if (compactWidth) 20.sp else 24.sp
-                        ),
-                        color = CyberYellow,
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis
-                    )
-                    CyberMarqueeText(
-                        text = "${stringResource(R.string.queue_subtitle)} // ${queue.size} ITEMS",
-                        style = MaterialTheme.typography.labelSmall,
-                        color = NeonCyan
-                    )
-                }
-
-                Row(verticalAlignment = Alignment.CenterVertically) {
+            val queueHeaderActions: @Composable () -> Unit = {
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = if (compactWidth) Arrangement.End else Arrangement.Start
+                ) {
                     if (shuffleEnabled) {
                         IconButton(
                             onClick = onReshuffleQueue,
@@ -220,6 +207,58 @@ fun QueueScreen(
                 }
             }
 
+            if (compactWidth) {
+                Column(
+                    modifier = Modifier.fillMaxWidth(),
+                    verticalArrangement = Arrangement.spacedBy(2.dp)
+                ) {
+                    Text(
+                        text = stringResource(R.string.queue_title),
+                        style = MaterialTheme.typography.headlineLarge.copy(fontSize = 20.sp),
+                        color = CyberYellow,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis
+                    )
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.SpaceBetween
+                    ) {
+                        CyberMarqueeText(
+                            text = "${stringResource(R.string.queue_subtitle)} // ${queue.size} ITEMS",
+                            style = MaterialTheme.typography.labelSmall,
+                            color = NeonCyan,
+                            modifier = Modifier.weight(1f)
+                        )
+                    }
+                    Box(modifier = Modifier.fillMaxWidth(), contentAlignment = Alignment.CenterEnd) {
+                        queueHeaderActions()
+                    }
+                }
+            } else {
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Column(modifier = Modifier.weight(1f)) {
+                        Text(
+                            text = stringResource(R.string.queue_title),
+                            style = MaterialTheme.typography.headlineLarge.copy(fontSize = 24.sp),
+                            color = CyberYellow,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis
+                        )
+                        CyberMarqueeText(
+                            text = "${stringResource(R.string.queue_subtitle)} // ${queue.size} ITEMS",
+                            style = MaterialTheme.typography.labelSmall,
+                            color = NeonCyan
+                        )
+                    }
+                    queueHeaderActions()
+                }
+            }
+
             QueueHistorySection(
                 canRestoreClearedQueue = clearedQueueCount > 0,
                 clearedQueueCount = clearedQueueCount,
@@ -230,7 +269,7 @@ fun QueueScreen(
 
             val listState = rememberLazyListState()
             val haptics = LocalHapticFeedback.current
-            val rowStepPx = with(LocalDensity.current) { 74.dp.toPx() }
+            val rowStepPx = with(LocalDensity.current) { 82.dp.toPx() }
             var draggingIndex by remember { mutableIntStateOf(-1) }
             var dragOffsetY by remember { mutableFloatStateOf(0f) }
 
@@ -370,22 +409,27 @@ fun QueueScreen(
                         pulseBorder = isCurrent && isPlaying && !isDragging,
                         cutSize = 8.dp
                     ) {
+                        var showRowMenu by remember(track.id, index) { mutableStateOf(false) }
+
                         Row(
                             modifier = Modifier
                                 .fillMaxWidth()
-                                .padding(start = 8.dp, end = 2.dp, top = 7.dp, bottom = 7.dp),
+                                .padding(start = 10.dp, end = 2.dp, top = 8.dp, bottom = 8.dp),
                             verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.spacedBy(7.dp)
+                            horizontalArrangement = Arrangement.spacedBy(8.dp)
                         ) {
                             Text(
                                 text = String.format(java.util.Locale.US, "%02d", index + 1),
-                                style = MaterialTheme.typography.labelMedium.copy(fontSize = 10.sp),
-                                color = if (isCurrent) CyberYellow else if (isUpNext) NeonCyan else MutedSteel
+                                style = MaterialTheme.typography.labelMedium.copy(fontSize = 10.5.sp),
+                                color = if (isCurrent) CyberYellow else if (isUpNext) NeonCyan else MutedSteel,
+                                modifier = Modifier.width(20.dp),
+                                maxLines = 1,
+                                softWrap = false
                             )
 
                             Box(
                                 modifier = Modifier
-                                    .size(if (compactWidth) 38.dp else 42.dp)
+                                    .size(if (compactWidth) 44.dp else 48.dp)
                                     .clip(cyberCutShape(6.dp))
                                     .border(1.dp, if (isCurrent) CyberYellow else SteelBorder, cyberCutShape(6.dp))
                             ) {
@@ -432,9 +476,16 @@ fun QueueScreen(
                                 CyberMarqueeText(
                                     text = track.title.uppercase(),
                                     style = MaterialTheme.typography.titleMedium.copy(
-                                        fontSize = if (compactWidth) 12.5.sp else 13.5.sp
+                                        fontSize = if (compactWidth) 13.5.sp else 14.5.sp
                                     ),
                                     color = if (isCurrent) CyberYellow else BoneWhite
+                                )
+                                CyberMarqueeText(
+                                    text = track.artist,
+                                    style = MaterialTheme.typography.titleSmall.copy(
+                                        fontSize = if (compactWidth) 11.5.sp else 12.sp
+                                    ),
+                                    color = if (isCurrent) BoneWhite.copy(alpha = 0.85f) else MutedSteel
                                 )
                                 Row(
                                     horizontalArrangement = Arrangement.spacedBy(5.dp),
@@ -443,77 +494,135 @@ fun QueueScreen(
                                     if (isUpNext) {
                                         CyberBadge(label = "NEXT", accentColor = NeonCyan, filled = true)
                                     }
-                                    CyberMarqueeText(
-                                        text = "${track.artist} • ${track.formatLabel} • ${formatDurationShort(track.durationMs)}",
-                                        style = MaterialTheme.typography.bodySmall,
+                                    CyberBadge(
+                                        label = if (track.isCueChapter) "${track.formatLabel} CUE" else track.formatLabel,
+                                        accentColor = if (track.isLossless) NeonCyan else CyberYellow
+                                    )
+                                    Text(
+                                        text = formatDurationShort(track.durationMs),
+                                        style = MaterialTheme.typography.labelSmall,
                                         color = MutedSteel,
-                                        modifier = Modifier.weight(1f)
+                                        maxLines = 1,
+                                        softWrap = false,
+                                        overflow = TextOverflow.Ellipsis,
+                                        modifier = Modifier.weight(1f, fill = false)
                                     )
                                 }
                             }
 
-                            // Compact Mechanical Edit / Reorder Up / Down + Remove Controls
-                            Row(
-                                verticalAlignment = Alignment.CenterVertically,
-                                horizontalArrangement = Arrangement.spacedBy(0.dp)
-                            ) {
+                            // Single clean 48.dp overflow button keeps title/artist spacious and readable
+                            Box {
                                 IconButton(
-                                    onClick = { onEditTrackTags(track) },
-                                    modifier = Modifier
-                                        .minimumInteractiveComponentSize()
-                                        .size(36.dp)
-                                        .testTag("queue_edit_tags_$index")
+                                    onClick = { showRowMenu = true },
+                                    modifier = Modifier.testTag("queue_item_menu_$index")
                                 ) {
                                     Icon(
-                                        imageVector = WalkmanIcons.Edit,
-                                        contentDescription = stringResource(R.string.cd_edit_tags),
-                                        tint = NeonCyan.copy(alpha = 0.85f),
-                                        modifier = Modifier.size(16.dp)
+                                        imageVector = WalkmanIcons.MoreVert,
+                                        contentDescription = stringResource(R.string.cd_track_options),
+                                        tint = if (isCurrent) CyberYellow else BoneWhite,
+                                        modifier = Modifier.size(20.dp)
                                     )
                                 }
-                                IconButton(
-                                    onClick = { onMoveQueueItem(index, index - 1) },
-                                    enabled = index > 0,
-                                    modifier = Modifier
-                                        .minimumInteractiveComponentSize()
-                                        .size(36.dp)
-                                        .testTag("queue_up_$index")
-                                ) {
-                                    Icon(
-                                        imageVector = WalkmanIcons.KeyboardArrowUp,
-                                        contentDescription = stringResource(R.string.cd_move_up),
-                                        tint = if (index > 0) BoneWhite else DimSteel,
-                                        modifier = Modifier.size(18.dp)
+                                DropdownMenu(
+                                    expanded = showRowMenu,
+                                    onDismissRequest = { showRowMenu = false },
+                                    containerColor = ChassisDark,
+                                    modifier = Modifier.border(
+                                        1.dp,
+                                        CyberYellow.copy(alpha = 0.65f),
+                                        CutCornerShape(6.dp)
                                     )
-                                }
-                                IconButton(
-                                    onClick = { onMoveQueueItem(index, index + 1) },
-                                    enabled = index < queue.lastIndex,
-                                    modifier = Modifier
-                                        .minimumInteractiveComponentSize()
-                                        .size(36.dp)
-                                        .testTag("queue_down_$index")
                                 ) {
-                                    Icon(
-                                        imageVector = WalkmanIcons.KeyboardArrowDown,
-                                        contentDescription = stringResource(R.string.cd_move_down),
-                                        tint = if (index < queue.lastIndex) BoneWhite else DimSteel,
-                                        modifier = Modifier.size(18.dp)
+                                    DropdownMenuItem(
+                                        enabled = index > 0,
+                                        text = {
+                                            Text(
+                                                text = stringResource(R.string.cd_move_up),
+                                                style = MaterialTheme.typography.labelLarge,
+                                                color = if (index > 0) BoneWhite else DimSteel
+                                            )
+                                        },
+                                        leadingIcon = {
+                                            Icon(
+                                                imageVector = WalkmanIcons.KeyboardArrowUp,
+                                                contentDescription = null,
+                                                tint = if (index > 0) BoneWhite else DimSteel,
+                                                modifier = Modifier.size(18.dp)
+                                            )
+                                        },
+                                        onClick = {
+                                            showRowMenu = false
+                                            onMoveQueueItem(index, index - 1)
+                                        },
+                                        modifier = Modifier.testTag("queue_up_$index")
                                     )
-                                }
-                                IconButton(
-                                    onClick = { onRemoveFromQueue(index) },
-                                    enabled = queue.size > 1,
-                                    modifier = Modifier
-                                        .minimumInteractiveComponentSize()
-                                        .size(36.dp)
-                                        .testTag("queue_remove_$index")
-                                ) {
-                                    Icon(
-                                        imageVector = WalkmanIcons.Close,
-                                        contentDescription = stringResource(R.string.cd_remove_queue),
-                                        tint = if (queue.size > 1) KatanaCrimson.copy(alpha = 0.85f) else DimSteel,
-                                        modifier = Modifier.size(16.dp)
+                                    DropdownMenuItem(
+                                        enabled = index < queue.lastIndex,
+                                        text = {
+                                            Text(
+                                                text = stringResource(R.string.cd_move_down),
+                                                style = MaterialTheme.typography.labelLarge,
+                                                color = if (index < queue.lastIndex) BoneWhite else DimSteel
+                                            )
+                                        },
+                                        leadingIcon = {
+                                            Icon(
+                                                imageVector = WalkmanIcons.KeyboardArrowDown,
+                                                contentDescription = null,
+                                                tint = if (index < queue.lastIndex) BoneWhite else DimSteel,
+                                                modifier = Modifier.size(18.dp)
+                                            )
+                                        },
+                                        onClick = {
+                                            showRowMenu = false
+                                            onMoveQueueItem(index, index + 1)
+                                        },
+                                        modifier = Modifier.testTag("queue_down_$index")
+                                    )
+                                    DropdownMenuItem(
+                                        text = {
+                                            Text(
+                                                text = stringResource(R.string.cd_edit_tags),
+                                                style = MaterialTheme.typography.labelLarge,
+                                                color = NeonCyan
+                                            )
+                                        },
+                                        leadingIcon = {
+                                            Icon(
+                                                imageVector = WalkmanIcons.Edit,
+                                                contentDescription = null,
+                                                tint = NeonCyan,
+                                                modifier = Modifier.size(18.dp)
+                                            )
+                                        },
+                                        onClick = {
+                                            showRowMenu = false
+                                            onEditTrackTags(track)
+                                        },
+                                        modifier = Modifier.testTag("queue_edit_tags_$index")
+                                    )
+                                    DropdownMenuItem(
+                                        enabled = queue.size > 1,
+                                        text = {
+                                            Text(
+                                                text = stringResource(R.string.cd_remove_queue),
+                                                style = MaterialTheme.typography.labelLarge,
+                                                color = if (queue.size > 1) KatanaCrimson else DimSteel
+                                            )
+                                        },
+                                        leadingIcon = {
+                                            Icon(
+                                                imageVector = WalkmanIcons.DeleteOutline,
+                                                contentDescription = null,
+                                                tint = if (queue.size > 1) KatanaCrimson else DimSteel,
+                                                modifier = Modifier.size(18.dp)
+                                            )
+                                        },
+                                        onClick = {
+                                            showRowMenu = false
+                                            onRemoveFromQueue(index)
+                                        },
+                                        modifier = Modifier.testTag("queue_remove_$index")
                                     )
                                 }
                             }

@@ -515,32 +515,14 @@ private fun DeckHeaderBar(
             )
         }
 
-        val headerHaptics = rememberCyberHaptics()
-        IconButton(
-            onClick = {
-                headerHaptics.click()
-                onOpenSettings()
-            },
-            modifier = Modifier
-                .size(40.dp)
-                .testTag("deck_open_settings_button")
-        ) {
-            Box(
-                modifier = Modifier
-                    .size(32.dp)
-                    .clip(pillShape)
-                    .background(PanelElevated)
-                    .border(1.dp, SteelBorder, pillShape),
-                contentAlignment = Alignment.Center
-            ) {
-                Icon(
-                    imageVector = WalkmanIcons.Settings,
-                    contentDescription = stringResource(R.string.cd_settings),
-                    tint = CyberYellow,
-                    modifier = Modifier.size(16.dp)
-                )
-            }
-        }
+        com.example.ui.components.CyberSettingsButton(
+            onClick = onOpenSettings,
+            accentColor = CyberYellow,
+            keycapSize = 36.dp,
+            iconSize = 19.dp,
+            cutSize = 7.dp,
+            testTag = "deck_open_settings_button"
+        )
     }
 }
 

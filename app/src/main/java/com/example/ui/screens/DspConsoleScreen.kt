@@ -207,21 +207,14 @@ fun DspConsoleScreen(
                         modifier = Modifier.padding(horizontal = 10.dp)
                     )
                 }
-                CyberTacticalButton(
+                com.example.ui.components.CyberSettingsButton(
                     onClick = onOpenSettings,
-                    modifier = Modifier.height(40.dp),
-                    containerColor = PanelElevated,
-                    borderColor = NeonCyan.copy(alpha = 0.7f),
+                    accentColor = NeonCyan,
+                    keycapSize = 38.dp,
+                    iconSize = 20.dp,
                     cutSize = 7.dp,
                     testTag = "dsp_open_settings_button"
-                ) {
-                    Icon(
-                        imageVector = WalkmanIcons.Settings,
-                        contentDescription = stringResource(R.string.cd_settings),
-                        tint = NeonCyan,
-                        modifier = Modifier.padding(horizontal = 10.dp)
-                    )
-                }
+                )
             }
 
             if (resetDspUndoAvailable) {
