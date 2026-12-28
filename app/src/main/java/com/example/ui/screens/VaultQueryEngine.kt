@@ -22,6 +22,7 @@ enum class VaultSort(val label: String) {
 
 enum class VaultBrowseMode(val label: String) {
     TRACKS("TRACKS"),
+    FAVORITES("FAV"),
     ALBUMS("ALBUMS"),
     ARTISTS("ARTISTS"),
     FOLDERS("FOLDERS"),
@@ -92,7 +93,7 @@ internal object VaultQueryEngine {
         playStats: Map<String, TrackPlayStat>,
         browseMode: VaultBrowseMode
     ): List<VaultGroupItem> {
-        if (browseMode == VaultBrowseMode.TRACKS) return emptyList()
+        if (browseMode == VaultBrowseMode.TRACKS || browseMode == VaultBrowseMode.FAVORITES) return emptyList()
 
         return when (browseMode) {
             VaultBrowseMode.ALBUMS -> filteredTracks.groupBy { it.album }.entries
@@ -223,7 +224,7 @@ internal object VaultQueryEngine {
                 smartGroups + userGroups
             }
 
-            VaultBrowseMode.TRACKS -> emptyList()
+            VaultBrowseMode.TRACKS, VaultBrowseMode.FAVORITES -> emptyList()
         }
     }
 

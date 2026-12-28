@@ -1,6 +1,5 @@
 package com.example.ui.screens
 
-import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -19,17 +18,22 @@ import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.shape.CutCornerShape
-import com.example.ui.icons.WalkmanIcons
 import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
+import androidx.compose.material3.minimumInteractiveComponentSize
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
@@ -37,11 +41,16 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.example.R
+import com.example.data.ListeningStatsCalculator
+import com.example.data.StatsTimeRange
+import com.example.data.TopGroupStat
 import com.example.model.AudioTrack
 import com.example.model.TrackPlayStat
 import com.example.ui.components.CyberBadge
 import com.example.ui.components.CyberPanel
+import com.example.ui.components.StatsCardRenderer
 import com.example.ui.components.rememberCyberHaptics
+import com.example.ui.icons.WalkmanIcons
 import com.example.ui.theme.BoneWhite
 import com.example.ui.theme.CyberYellow
 import com.example.ui.theme.KatanaCrimson
@@ -52,11 +61,13 @@ import com.example.ui.theme.PanelSlate
 import com.example.ui.theme.SignalGreen
 import com.example.ui.theme.SteelBorder
 import com.example.ui.theme.VoidBlack
+import kotlinx.coroutines.launch
 import java.util.Locale
 
 /**
  * Cyberpunk Terminal Listening Telemetry & Statistics Overlay.
- * Displays total listening hours/minutes, lossless percentage, top played tracks, and top artists.
+ * Supports 7D / 30D / ALL time-range filtering, Top Artists, Top Albums, Top Tracks,
+ * and sharing a 1080×1350 PNG telemetry report via FileProvider.
  */
 @Composable
 fun ListeningStatsOverlay(
@@ -66,36 +77,13 @@ fun ListeningStatsOverlay(
     onDismiss: () -> Unit
 ) {
     val haptics = rememberCyberHaptics()
+    val context = LocalContext.current
+    val scope = rememberCoroutineScope()
+    var selectedRange by remember { mutableStateOf(StatsTimeRange.ALL) }
+    var isSharing by remember { mutableStateOf(false) }
 
-    val summary = remember(tracks, playStats) {
-        val byId = tracks.associateBy { it.id }
-        val totalMs = playStats.values.sumOf { it.totalListenedMs }
-        val totalPlays = playStats.values.sumOf { it.playCount }
-        val losslessCount = tracks.count { it.isLossless }
-        val losslessPct = if (tracks.isEmpty()) 0 else (losslessCount * 100 / tracks.size)
-
-        val topTracks = playStats.values
-            .filter { it.playCount > 0 || it.totalListenedMs > 0L }
-            .sortedWith(compareByDescending<TrackPlayStat> { it.playCount }.thenByDescending { it.totalListenedMs })
-            .mapNotNull { stat -> byId[stat.trackId]?.let { it to stat } }
-            .take(10)
-
-        val topArtists = playStats.values
-            .mapNotNull { stat -> byId[stat.trackId]?.let { it.artist to stat } }
-            .groupBy({ it.first }, { it.second })
-            .map { (artist, list) ->
-                Triple(artist, list.sumOf { it.playCount }, list.sumOf { it.totalListenedMs })
-            }
-            .sortedByDescending { it.third }
-            .take(6)
-
-        val recent = playStats.values
-            .filter { it.lastPlayedEpochMs > 0L }
-            .sortedByDescending { it.lastPlayedEpochMs }
-            .mapNotNull { stat -> byId[stat.trackId] }
-            .take(8)
-
-        StatsViewData(totalMs, totalPlays, losslessPct, topTracks, topArtists, recent)
+    val summary = remember(tracks, playStats, selectedRange) {
+        ListeningStatsCalculator.calculate(tracks, playStats, selectedRange)
     }
 
     Box(
@@ -104,6 +92,7 @@ fun ListeningStatsOverlay(
             .background(VoidBlack)
             .statusBarsPadding()
             .navigationBarsPadding()
+            .testTag("listening_stats_overlay")
     ) {
         Column(
             modifier = Modifier
@@ -118,7 +107,8 @@ fun ListeningStatsOverlay(
             ) {
                 Row(
                     verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    modifier = Modifier.weight(1f)
                 ) {
                     Icon(
                         imageVector = WalkmanIcons.BarChart,
@@ -134,32 +124,108 @@ fun ListeningStatsOverlay(
                         Text(
                             text = stringResource(R.string.stats_title),
                             style = MaterialTheme.typography.headlineMedium,
-                            color = BoneWhite
+                            color = BoneWhite,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis
                         )
                     }
                 }
-                Box(
-                    modifier = Modifier
-                        .size(48.dp)
-                        .clickable {
-                            haptics.click()
-                            onDismiss()
-                        }
-                        .testTag("close_stats_button"),
-                    contentAlignment = Alignment.Center
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(2.dp)
                 ) {
                     Box(
                         modifier = Modifier
-                            .size(38.dp)
-                            .clip(CutCornerShape(6.dp))
-                            .background(PanelSlate)
-                            .border(1.dp, SteelBorder, CutCornerShape(6.dp)),
+                            .size(48.dp)
+                            .clickable(enabled = !isSharing) {
+                                haptics.confirm()
+                                isSharing = true
+                                scope.launch {
+                                    StatsCardRenderer.renderAndShare(context, summary)
+                                    isSharing = false
+                                }
+                            }
+                            .testTag("stats_share_card_button"),
                         contentAlignment = Alignment.Center
                     ) {
-                        Icon(
-                            imageVector = WalkmanIcons.Close,
-                            contentDescription = stringResource(R.string.cd_close_stats),
-                            tint = BoneWhite
+                        Box(
+                            modifier = Modifier
+                                .size(38.dp)
+                                .clip(CutCornerShape(6.dp))
+                                .background(PanelElevated)
+                                .border(1.dp, NeonCyan.copy(alpha = 0.7f), CutCornerShape(6.dp)),
+                            contentAlignment = Alignment.Center
+                        ) {
+                            Icon(
+                                imageVector = WalkmanIcons.Share,
+                                contentDescription = stringResource(R.string.stats_share_card),
+                                tint = NeonCyan,
+                                modifier = Modifier.size(18.dp)
+                            )
+                        }
+                    }
+
+                    Box(
+                        modifier = Modifier
+                            .size(48.dp)
+                            .clickable {
+                                haptics.click()
+                                onDismiss()
+                            }
+                            .testTag("close_stats_button"),
+                        contentAlignment = Alignment.Center
+                    ) {
+                        Box(
+                            modifier = Modifier
+                                .size(38.dp)
+                                .clip(CutCornerShape(6.dp))
+                                .background(PanelSlate)
+                                .border(1.dp, SteelBorder, CutCornerShape(6.dp)),
+                            contentAlignment = Alignment.Center
+                        ) {
+                            Icon(
+                                imageVector = WalkmanIcons.Close,
+                                contentDescription = stringResource(R.string.cd_close_stats),
+                                tint = BoneWhite
+                            )
+                        }
+                    }
+                }
+            }
+
+            // Time-range selector (7D / 30D / ALL)
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(8.dp)
+            ) {
+                StatsTimeRange.entries.forEach { range ->
+                    val active = selectedRange == range
+                    val shape = CutCornerShape(topEnd = 6.dp, bottomStart = 6.dp)
+                    Box(
+                        modifier = Modifier
+                            .weight(1f)
+                            .minimumInteractiveComponentSize()
+                            .height(36.dp)
+                            .clip(shape)
+                            .background(if (active) CyberYellow else PanelElevated)
+                            .border(1.dp, if (active) BoneWhite else SteelBorder, shape)
+                            .clickable {
+                                haptics.tick()
+                                selectedRange = range
+                            }
+                            .testTag("stats_range_${range.name.lowercase()}"),
+                        contentAlignment = Alignment.Center
+                    ) {
+                        Text(
+                            text = when (range) {
+                                StatsTimeRange.WEEK -> stringResource(R.string.stats_range_week)
+                                StatsTimeRange.MONTH -> stringResource(R.string.stats_range_month)
+                                StatsTimeRange.ALL -> stringResource(R.string.stats_range_all)
+                            },
+                            style = MaterialTheme.typography.labelMedium,
+                            color = if (active) VoidBlack else BoneWhite,
+                            maxLines = 1,
+                            softWrap = false
                         )
                     }
                 }
@@ -172,7 +238,7 @@ fun ListeningStatsOverlay(
             ) {
                 StatKpiCard(
                     label = "LISTEN TIME",
-                    value = formatTotalDuration(summary.totalMs),
+                    value = ListeningStatsCalculator.formatTotalDuration(summary.totalMs),
                     accent = CyberYellow,
                     modifier = Modifier.weight(1f)
                 )
@@ -197,54 +263,25 @@ fun ListeningStatsOverlay(
             ) {
                 if (summary.topArtists.isNotEmpty()) {
                     item {
-                        CyberPanel(
-                            modifier = Modifier.fillMaxWidth(),
-                            borderColor = NeonCyan.copy(alpha = 0.5f)
-                        ) {
-                            Column(
-                                modifier = Modifier.padding(12.dp),
-                                verticalArrangement = Arrangement.spacedBy(8.dp)
-                            ) {
-                                Text(
-                                    text = stringResource(R.string.stats_top_artists),
-                                    style = MaterialTheme.typography.labelLarge,
-                                    color = NeonCyan
-                                )
-                                val maxMs = summary.topArtists.first().third.coerceAtLeast(1L)
-                                summary.topArtists.forEach { (artist, plays, listenMs) ->
-                                    Column(verticalArrangement = Arrangement.spacedBy(3.dp)) {
-                                        Row(
-                                            modifier = Modifier.fillMaxWidth(),
-                                            horizontalArrangement = Arrangement.SpaceBetween
-                                        ) {
-                                            Text(
-                                                text = artist.uppercase(),
-                                                style = MaterialTheme.typography.labelMedium,
-                                                color = BoneWhite,
-                                                maxLines = 1,
-                                                overflow = TextOverflow.Ellipsis,
-                                                modifier = Modifier.weight(1f)
-                                            )
-                                            Text(
-                                                text = "${plays}X // ${formatTotalDuration(listenMs)}",
-                                                style = MaterialTheme.typography.labelSmall,
-                                                color = CyberYellow
-                                            )
-                                        }
-                                        LinearProgressIndicator(
-                                            progress = { (listenMs.toFloat() / maxMs.toFloat()).coerceIn(0.05f, 1f) },
-                                            modifier = Modifier
-                                                .fillMaxWidth()
-                                                .height(5.dp),
-                                            color = CyberYellow,
-                                            trackColor = SteelBorder,
-                                            gapSize = 0.dp,
-                                            drawStopIndicator = {}
-                                        )
-                                    }
-                                }
-                            }
-                        }
+                        TopGroupCard(
+                            title = stringResource(R.string.stats_top_artists),
+                            entries = summary.topArtists,
+                            accent = NeonCyan,
+                            barColor = CyberYellow,
+                            testTag = "stats_top_artists_card"
+                        )
+                    }
+                }
+
+                if (summary.topAlbums.isNotEmpty()) {
+                    item {
+                        TopGroupCard(
+                            title = stringResource(R.string.stats_top_albums),
+                            entries = summary.topAlbums,
+                            accent = CyberYellow,
+                            barColor = NeonCyan,
+                            testTag = "stats_top_albums_card"
+                        )
                     }
                 }
 
@@ -299,7 +336,7 @@ fun ListeningStatsOverlay(
                                     overflow = TextOverflow.Ellipsis
                                 )
                                 Text(
-                                    text = "${track.artist} // ${formatTotalDuration(stat.totalListenedMs)}",
+                                    text = "${track.artist} // ${ListeningStatsCalculator.formatTotalDuration(stat.totalListenedMs)}",
                                     style = MaterialTheme.typography.labelSmall,
                                     color = MutedSteel,
                                     maxLines = 1,
@@ -322,10 +359,81 @@ fun ListeningStatsOverlay(
 }
 
 @Composable
+private fun TopGroupCard(
+    title: String,
+    entries: List<TopGroupStat>,
+    accent: Color,
+    barColor: Color,
+    testTag: String
+) {
+    CyberPanel(
+        modifier = Modifier
+            .fillMaxWidth()
+            .testTag(testTag),
+        borderColor = accent.copy(alpha = 0.55f)
+    ) {
+        Column(
+            modifier = Modifier.padding(12.dp),
+            verticalArrangement = Arrangement.spacedBy(8.dp)
+        ) {
+            Text(
+                text = title,
+                style = MaterialTheme.typography.labelLarge,
+                color = accent
+            )
+            val maxMs = entries.first().totalListenedMs.coerceAtLeast(1L)
+            entries.forEach { entry ->
+                Column(verticalArrangement = Arrangement.spacedBy(3.dp)) {
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Column(modifier = Modifier.weight(1f)) {
+                            Text(
+                                text = entry.name.uppercase(),
+                                style = MaterialTheme.typography.labelMedium,
+                                color = BoneWhite,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis
+                            )
+                            if (entry.subtitle.isNotBlank()) {
+                                Text(
+                                    text = entry.subtitle,
+                                    style = MaterialTheme.typography.labelSmall.copy(fontSize = 9.sp),
+                                    color = MutedSteel,
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis
+                                )
+                            }
+                        }
+                        Text(
+                            text = "${entry.playCount}X // ${ListeningStatsCalculator.formatTotalDuration(entry.totalListenedMs)}",
+                            style = MaterialTheme.typography.labelSmall,
+                            color = CyberYellow
+                        )
+                    }
+                    LinearProgressIndicator(
+                        progress = { (entry.totalListenedMs.toFloat() / maxMs.toFloat()).coerceIn(0.05f, 1f) },
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .height(5.dp),
+                        color = barColor,
+                        trackColor = SteelBorder,
+                        gapSize = 0.dp,
+                        drawStopIndicator = {}
+                    )
+                }
+            }
+        }
+    }
+}
+
+@Composable
 private fun StatKpiCard(
     label: String,
     value: String,
-    accent: androidx.compose.ui.graphics.Color,
+    accent: Color,
     modifier: Modifier = Modifier
 ) {
     Column(
@@ -348,26 +456,5 @@ private fun StatKpiCard(
             color = accent,
             maxLines = 1
         )
-    }
-}
-
-private data class StatsViewData(
-    val totalMs: Long,
-    val totalPlays: Int,
-    val losslessPct: Int,
-    val topTracks: List<Pair<AudioTrack, TrackPlayStat>>,
-    val topArtists: List<Triple<String, Int, Long>>,
-    val recent: List<AudioTrack>
-)
-
-private fun formatTotalDuration(ms: Long): String {
-    val totalSec = (ms / 1000L).coerceAtLeast(0L)
-    val hrs = totalSec / 3600L
-    val mins = (totalSec % 3600L) / 60L
-    val secs = totalSec % 60L
-    return when {
-        hrs > 0L -> "${hrs}H ${mins}M"
-        mins > 0L -> "${mins}M ${secs}S"
-        else -> "${secs}S"
     }
 }

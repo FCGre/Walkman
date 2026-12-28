@@ -107,6 +107,7 @@ fun DspConsoleScreen(
     onUpdateParametricBand: (Int, ParametricBand) -> Unit,
     onImportAutoEqClick: () -> Unit,
     onExportAutoEqText: () -> Unit = {},
+    onExportDspPresetJson: () -> Unit = {},
     onTogglePureDirect: () -> Unit,
     onToggleEqEnabled: () -> Unit,
     onSelectPreset: (EqPreset) -> Unit,
@@ -618,7 +619,8 @@ fun DspConsoleScreen(
                 onToggleParametric = onToggleParametricEq,
                 onSelectAutoEqProfile = onSelectAutoEqProfile,
                 onUpdateParametricBand = onUpdateParametricBand,
-                onImportAutoEqClick = onImportAutoEqClick
+                onImportAutoEqClick = onImportAutoEqClick,
+                onExportDspJsonClick = onExportDspPresetJson
             )
 
             // Stereo Routing & Calibration: L/R Channel Balance & Mono Downmix

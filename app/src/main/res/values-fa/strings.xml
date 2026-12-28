@@ -506,4 +506,18 @@
     <string name="overrides_mgr_title">تنظیمات اختصاصی آهنگ‌ها</string>
     <string name="overrides_mgr_empty">هیچ سرعت، پریست یا حلقه A-B ذخیره‌شده‌ای وجود ندارد.</string>
     <string name="overrides_mgr_clear_all">پاک‌سازی همه</string>
+    <string name="vault_favorites_title">موردعلاقه‌ها</string>
+    <string name="vault_favorites_shuffle">پخش تصادفی</string>
+    <string name="vault_favorites_empty_title">هنوز آهنگی نشان نشده</string>
+    <string name="vault_favorites_empty_hint">برای دسترسی سریع، آیکون قلب روی هر آهنگ را لمس کنید تا اینجا نمایش داده شود.</string>
+    <string name="dsp_export_json">خروجی کامل پریست DSP (.JSON)</string>
+    <string name="dsp_peq_audition_active">حالت پیش‌شنوایی زنده فعال است (بدون تغییر ذخیره)</string>
+    <string name="dsp_peq_audition_clear">پاک کردن S/M</string>
+    <string name="stats_share_card">اشتراک‌گذاری کارت آمار</string>
+    <string name="stats_range_week">۷ روز</string>
+    <string name="stats_range_month">۳۰ روز</string>
+    <string name="stats_range_all">همه زمان‌ها</string>
+    <string name="stats_top_albums">آلبوم‌های برتر</string>
+    <string name="queue_search_placeholder">جستجو در صف بر اساس نام، خواننده یا آلبوم...</string>
+    <string name="queue_jump_current">آهنگ فعلی</string>
 </resources>

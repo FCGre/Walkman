@@ -4,6 +4,32 @@ All notable changes to **Walkman** are documented in this file.
 
 The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and this project strictly adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html) (`vMAJOR.MINOR.PATCH`, with deterministic Android `versionCode = MAJOR * 10000 + MINOR * 100 + PATCH`).
 
+## [2.0.0] - 2026-12-28
+
+### Added
+- **Dedicated Accessible Favorites Tab (`VaultBrowseMode.FAVORITES`, `VaultScreen`):**
+  - Promoted Favorites directly to the primary Vault browse strip (`FAV (N)`) right next to `TRACKS`, plus a one-tap glowing heart button in the Vault top bar.
+  - Added a dedicated Favorites header with track count, total runtime, **Play All**, **Shuffle**, **Queue All**, welcoming empty state, and integrated fast-scroller.
+- **Full DSP Preset JSON Export & Import (`DspPresetCodec`):**
+  - Added complete JSON serialization/validation covering 10-band GEQ, 5-band Parametric EQ, preamp, stereo width, L/R balance, Mid/Side balance, Bass Mono, tape warmth, sub-bass exciter, side high-shelf, crossfeed, de-esser, loudness contour, sub-sonic filter, limiter, DRC, and ReplayGain mode.
+  - Unified SAF document import accepts both Walkman `.json` presets and AutoEQ `.txt` files.
+- **Non-Destructive Parametric EQ Solo / Mute Auditioning (`AudioEngineBus`, `CyberDspAudioProcessor`, `DspExtendedControls`):**
+  - Added live per-band `S` (Solo) and `M` (Mute) auditioning bitmasks that never overwrite saved presets, reflected live inside the 5-band PEQ audio processor and band tabs with a one-tap clear action.
+- **OLED Burn-In Protection (`DeskStandByOverlay`):**
+  - Added periodic 9-point `±6 dp` pixel-shift drift (every 45 s) and an idle dimming toggle with `48.dp` accessible pill controls.
+- **Enhanced Listening Telemetry (`ListeningStatsCalculator`, `StatsCardRenderer`, `ListeningStatsOverlay`):**
+  - Added `7 DAYS` / `30 DAYS` / `ALL TIME` time-window filters, a **Top Albums** leaderboard, and one-tap `1080×1350` PNG stats card sharing via `FileProvider`.
+- **Long-Queue Navigation (`QueueScreen`):**
+  - Added inline queue search/filter (`title`, `artist`, `album`), a floating **CURRENT** jump button when the active track scrolls out of view, and a subtle 3-bar drag-handle cue alongside the overflow menu.
+- **Version 2.0.0 Infrastructure:**
+  - Updated `app/src/main/baseline-prof.txt` with new hot-path DSP/UI classes (`BassMonoAndMidSideStage`, `WaterfallSpectrogramCanvas`, `CyberSettingsButton`, `TrackOverridesManagerDialog`, `DuplicateTrackFinder`, `DspPresetCodec`, `ListeningStatsCalculator`, `StatsCardRenderer`).
+  - Migrated remaining Compose unit tests to `androidx.compose.ui.test.junit4.v2.createComposeRule`.
+
+### Fixed
+- **Vault Fast-Scroller Rewrite (`VaultFastScroller`):**
+  - Added bidirectional `LazyListState` sync so the thumb tracks normal finger scrolling smoothly.
+  - Replaced competing tap/drag gesture detectors with a unified `awaitEachGesture` handler, proper thumb-height clamping math, `48.dp` touch target width, idle-fade/active-glow feedback, clamped floating letter bubble, and overflow-aware visibility starting at 10 items.
+
 ## [1.9.0] - 2026-12-20
 
 ### Added

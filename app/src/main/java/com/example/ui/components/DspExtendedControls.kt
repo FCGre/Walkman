@@ -23,6 +23,7 @@ import androidx.compose.material3.SliderDefaults
 import androidx.compose.material3.Switch
 import androidx.compose.material3.SwitchDefaults
 import androidx.compose.material3.Text
+import androidx.compose.material3.minimumInteractiveComponentSize
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
@@ -671,6 +672,7 @@ fun DspParametricAutoEqCard(
     onSelectAutoEqProfile: (AutoEqProfile) -> Unit,
     onUpdateParametricBand: (Int, ParametricBand) -> Unit,
     onImportAutoEqClick: () -> Unit,
+    onExportDspJsonClick: () -> Unit = {},
     modifier: Modifier = Modifier
 ) {
     val haptics = rememberCyberHaptics()
@@ -891,11 +893,48 @@ fun DspParametricAutoEqCard(
                 }
             }
 
+            // Full DSP Preset JSON Export (all EQ, analog, stereo M/S & dynamics settings)
+            CyberTacticalButton(
+                onClick = onExportDspJsonClick,
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .height(36.dp),
+                containerColor = PanelElevated,
+                borderColor = CyberYellow.copy(alpha = 0.7f),
+                cutSize = 6.dp,
+                testTag = "dsp_export_json_button"
+            ) {
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(5.dp),
+                    modifier = Modifier.padding(horizontal = 6.dp)
+                ) {
+                    Icon(
+                        imageVector = WalkmanIcons.Share,
+                        contentDescription = stringResource(R.string.dsp_export_json),
+                        tint = CyberYellow,
+                        modifier = Modifier.size(14.dp)
+                    )
+                    Text(
+                        text = stringResource(R.string.dsp_export_json),
+                        style = MaterialTheme.typography.labelSmall,
+                        color = CyberYellow,
+                        maxLines = 1,
+                        softWrap = false
+                    )
+                }
+            }
+
             // Compact Expandable 5-Band Parametric Editor
             AnimatedVisibility(visible = showEditor) {
                 val bands = dspConfig.parametricBands
                 val safeIdx = selectedBandIndex.coerceIn(0, (bands.size - 1).coerceAtLeast(0))
                 val activeBand = bands.getOrElse(safeIdx) { ParametricBand(1000f, 0f, 1.4f) }
+                val soloMask by com.example.audio.AudioEngineBus.parametricSoloMaskFlow.collectAsStateWithLifecycle()
+                val muteMask by com.example.audio.AudioEngineBus.parametricMuteMaskFlow.collectAsStateWithLifecycle()
+                val isBandSolo = (soloMask and (1 shl safeIdx)) != 0
+                val isBandMute = (muteMask and (1 shl safeIdx)) != 0
+                val anyAudition = soloMask != 0 || muteMask != 0
 
                 Column(
                     modifier = Modifier
@@ -913,13 +952,28 @@ fun DspParametricAutoEqCard(
                     ) {
                         bands.forEachIndexed { idx, band ->
                             val isSel = idx == safeIdx
+                            val bSolo = (soloMask and (1 shl idx)) != 0
+                            val bMute = (muteMask and (1 shl idx)) != 0
+                            val suffix = when {
+                                bSolo -> "•S"
+                                bMute -> "•M"
+                                else -> ""
+                            }
                             val shape = CutCornerShape(4.dp)
                             Box(
                                 modifier = Modifier
                                     .weight(1f)
+                                    .minimumInteractiveComponentSize()
                                     .height(34.dp)
                                     .clip(shape)
-                                    .background(if (isSel) SignalGreen else PanelElevated)
+                                    .background(
+                                        when {
+                                            bSolo -> CyberYellow
+                                            bMute -> KatanaCrimson.copy(alpha = 0.35f)
+                                            isSel -> SignalGreen
+                                            else -> PanelElevated
+                                        }
+                                    )
                                     .border(
                                         1.dp,
                                         if (isSel) BoneWhite else if (band.enabled) SignalGreen.copy(alpha = 0.5f) else SteelBorder,
@@ -933,9 +987,9 @@ fun DspParametricAutoEqCard(
                                 contentAlignment = Alignment.Center
                             ) {
                                 Text(
-                                    text = "B${idx + 1}",
+                                    text = "B${idx + 1}$suffix",
                                     style = MaterialTheme.typography.labelSmall.copy(fontSize = 10.sp),
-                                    color = if (isSel) VoidBlack else if (band.enabled) BoneWhite else MutedSteel,
+                                    color = if (bSolo || isSel) VoidBlack else if (band.enabled) BoneWhite else MutedSteel,
                                     maxLines = 1,
                                     softWrap = false
                                 )
@@ -943,17 +997,61 @@ fun DspParametricAutoEqCard(
                         }
                     }
 
-                    // Active Band Enable + Readout
+                    // Active Band Enable + Solo/Mute Auditioning + Readout
                     Row(
                         modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.SpaceBetween,
+                        horizontalArrangement = Arrangement.spacedBy(6.dp),
                         verticalAlignment = Alignment.CenterVertically
                     ) {
                         Text(
-                            text = "BAND ${safeIdx + 1} // ${formatFreqHz(activeBand.freqHz)}",
+                            text = "B${safeIdx + 1} // ${formatFreqHz(activeBand.freqHz)}",
                             style = MaterialTheme.typography.labelMedium,
-                            color = SignalGreen
+                            color = SignalGreen,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                            modifier = Modifier.weight(1f)
                         )
+                        val chipShape = CutCornerShape(4.dp)
+                        Box(
+                            modifier = Modifier
+                                .minimumInteractiveComponentSize()
+                                .size(width = 34.dp, height = 30.dp)
+                                .clip(chipShape)
+                                .background(if (isBandSolo) CyberYellow else PanelElevated)
+                                .border(1.dp, if (isBandSolo) BoneWhite else SteelBorder, chipShape)
+                                .clickable(enabled = !dspConfig.pureDirectBypass) {
+                                    haptics.tick()
+                                    com.example.audio.AudioEngineBus.toggleParametricSolo(safeIdx)
+                                }
+                                .testTag("peq_band_solo_$safeIdx"),
+                            contentAlignment = Alignment.Center
+                        ) {
+                            Text(
+                                text = "S",
+                                style = MaterialTheme.typography.labelSmall,
+                                color = if (isBandSolo) VoidBlack else CyberYellow
+                            )
+                        }
+                        Box(
+                            modifier = Modifier
+                                .minimumInteractiveComponentSize()
+                                .size(width = 34.dp, height = 30.dp)
+                                .clip(chipShape)
+                                .background(if (isBandMute) KatanaCrimson else PanelElevated)
+                                .border(1.dp, if (isBandMute) BoneWhite else SteelBorder, chipShape)
+                                .clickable(enabled = !dspConfig.pureDirectBypass) {
+                                    haptics.tick()
+                                    com.example.audio.AudioEngineBus.toggleParametricMute(safeIdx)
+                                }
+                                .testTag("peq_band_mute_$safeIdx"),
+                            contentAlignment = Alignment.Center
+                        ) {
+                            Text(
+                                text = "M",
+                                style = MaterialTheme.typography.labelSmall,
+                                color = if (isBandMute) BoneWhite else KatanaCrimson
+                            )
+                        }
                         Switch(
                             checked = activeBand.enabled,
                             onCheckedChange = { checked ->
@@ -966,6 +1064,36 @@ fun DspParametricAutoEqCard(
                                 checkedTrackColor = SignalGreen
                             )
                         )
+                    }
+
+                    if (anyAudition) {
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Text(
+                                text = stringResource(R.string.dsp_peq_audition_active),
+                                style = MaterialTheme.typography.labelSmall.copy(fontSize = 9.5.sp),
+                                color = CyberYellow,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis,
+                                modifier = Modifier.weight(1f)
+                            )
+                            Text(
+                                text = stringResource(R.string.dsp_peq_audition_clear),
+                                style = MaterialTheme.typography.labelSmall,
+                                color = NeonCyan,
+                                modifier = Modifier
+                                    .minimumInteractiveComponentSize()
+                                    .clickable {
+                                        haptics.click()
+                                        com.example.audio.AudioEngineBus.clearParametricAudition()
+                                    }
+                                    .padding(horizontal = 6.dp, vertical = 4.dp)
+                                    .testTag("peq_audition_clear")
+                            )
+                        }
                     }
 
                     // Log-Scale Frequency Slider (20Hz .. 18000Hz)

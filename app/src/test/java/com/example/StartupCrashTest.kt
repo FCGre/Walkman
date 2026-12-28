@@ -5,7 +5,7 @@ import android.database.sqlite.SQLiteDatabase
 import android.graphics.Typeface
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
-import androidx.compose.ui.test.junit4.createComposeRule
+import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.core.content.res.ResourcesCompat
 import androidx.room.Room
 import androidx.test.core.app.ApplicationProvider
@@ -398,7 +398,7 @@ class StartupCrashTest {
             IllegalStateException("v170-probe")
         )
         org.junit.Assert.assertTrue(report.contains("Walkman Crash Tombstone"))
-        org.junit.Assert.assertTrue(report.contains("Version: 1.9.0"))
+        org.junit.Assert.assertTrue(report.contains("Version: 2.0.0"))
         org.junit.Assert.assertTrue(report.contains("v170-probe"))
     }
 }

@@ -82,6 +82,8 @@ class CyberDspAudioProcessor(
     private var activeParaCount = 0
     private var maxParaBoostDb = 0f
     private var lastConfiguredParaBands: List<com.example.model.ParametricBand> = emptyList()
+    private var lastConfiguredSoloMask: Int = 0
+    private var lastConfiguredMuteMask: Int = 0
 
     // 2-pole Butterworth anti-aliasing low-pass filters for clean downsampling (e.g., 96/192kHz -> 48kHz)
     private val antiAliasL = BiquadFilter()
@@ -1369,13 +1371,23 @@ class CyberDspAudioProcessor(
         }
 
         val pBands = config.parametricBands
-        if (force || pBands != lastConfiguredParaBands) {
+        val soloMask = AudioEngineBus.parametricSoloMask
+        val muteMask = AudioEngineBus.parametricMuteMask
+        if (force || pBands != lastConfiguredParaBands || soloMask != lastConfiguredSoloMask || muteMask != lastConfiguredMuteMask) {
             lastConfiguredParaBands = pBands
+            lastConfiguredSoloMask = soloMask
+            lastConfiguredMuteMask = muteMask
             var pCount = 0
             var peakParaBoost = 0f
             for (i in 0 until maxParametricBands) {
                 val band = pBands.getOrNull(i)
-                if (band != null && band.enabled && abs(band.gainDb) > 0.05f && band.freqHz.toDouble() < sr * 0.46) {
+                val bandActive = band != null && com.example.data.DspPresetCodec.isParametricBandActive(
+                    bandIndex = i,
+                    bandEnabled = band.enabled,
+                    soloMask = soloMask,
+                    muteMask = muteMask
+                )
+                if (bandActive && abs(band.gainDb) > 0.05f && band.freqHz.toDouble() < sr * 0.46) {
                     paraLeftFilters[i].configure(
                         BiquadFilter.FilterType.PEAKING,
                         sr,

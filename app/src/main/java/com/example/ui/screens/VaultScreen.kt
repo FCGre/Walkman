@@ -249,6 +249,10 @@ fun VaultScreen(
     }
 
     val losslessCount = remember(tracks) { tracks.count { it.isLossless } }
+    val allFavoritesCount = remember(tracks) { tracks.count { it.isFavorite } }
+    val favoriteTracks = remember(tracks, searchQuery, activeSort) {
+        VaultQueryEngine.filterAndSortTracks(tracks, searchQuery, VaultFilter.FAVORITES, activeSort)
+    }
 
     BoxWithConstraints(
         modifier = modifier.fillMaxSize(),
@@ -310,7 +314,38 @@ fun VaultScreen(
                     verticalAlignment = Alignment.CenterVertically
                 ) {
                     val searchActive = searchExpanded || searchQuery.isNotEmpty()
+                    val favoritesActive = browseMode == VaultBrowseMode.FAVORITES
                     val headerBtnShape = CutCornerShape(6.dp)
+
+                    IconButton(
+                        onClick = {
+                            browseMode = if (favoritesActive) VaultBrowseMode.TRACKS else VaultBrowseMode.FAVORITES
+                            selectedGroupKey = null
+                        },
+                        modifier = Modifier
+                            .size(48.dp)
+                            .testTag("vault_quick_favorites_button")
+                    ) {
+                        Box(
+                            modifier = Modifier
+                                .size(38.dp)
+                                .clip(headerBtnShape)
+                                .background(if (favoritesActive) KatanaCrimson else PanelElevated)
+                                .border(
+                                    1.dp,
+                                    if (favoritesActive) BoneWhite else KatanaCrimson.copy(alpha = 0.7f),
+                                    headerBtnShape
+                                ),
+                            contentAlignment = Alignment.Center
+                        ) {
+                            Icon(
+                                imageVector = if (favoritesActive || allFavoritesCount > 0) WalkmanIcons.Favorite else WalkmanIcons.FavoriteBorder,
+                                contentDescription = stringResource(R.string.vault_favorites_title),
+                                tint = if (favoritesActive) BoneWhite else KatanaCrimson,
+                                modifier = Modifier.size(18.dp)
+                            )
+                        }
+                    }
 
                     IconButton(
                         onClick = {
@@ -680,8 +715,13 @@ fun VaultScreen(
             ) {
                 VaultBrowseMode.entries.forEach { mode ->
                     val selected = browseMode == mode
+                    val chipLabel = if (mode == VaultBrowseMode.FAVORITES) {
+                        "${mode.label} ($allFavoritesCount)"
+                    } else {
+                        mode.label
+                    }
                     VaultFilterChip(
-                        label = mode.label,
+                        label = chipLabel,
                         selected = selected,
                         onClick = {
                             browseMode = mode
@@ -840,12 +880,13 @@ fun VaultScreen(
                     val trackListState = rememberLazyListState()
                     val fastScrollScope = rememberCoroutineScope()
                     val scrolling = trackListState.isScrollInProgress
+                    val showScroller = displayedTracks.size >= 10
                     Box(modifier = Modifier.weight(1f).fillMaxWidth()) {
                         LazyColumn(
                             state = trackListState,
                             modifier = Modifier.fillMaxSize(),
                             contentPadding = PaddingValues(
-                                end = if (displayedTracks.size >= 20) 20.dp else 0.dp,
+                                end = if (showScroller) 26.dp else 0.dp,
                                 bottom = 10.dp
                             ),
                             verticalArrangement = Arrangement.spacedBy(8.dp)
@@ -888,12 +929,238 @@ fun VaultScreen(
                         }
                         VaultFastScroller(
                             itemCount = displayedTracks.size,
+                            listState = trackListState,
                             labelAtIndex = { idx ->
                                 displayedTracks.getOrNull(idx)?.title.orEmpty()
                             },
                             onJumpToIndex = { idx ->
                                 fastScrollScope.launch {
                                     trackListState.scrollToItem(idx)
+                                }
+                            },
+                            modifier = Modifier.align(Alignment.CenterEnd)
+                        )
+                    }
+                }
+            } else if (browseMode == VaultBrowseMode.FAVORITES) {
+                val totalFavMs = remember(favoriteTracks) { favoriteTracks.sumOf { it.durationMs } }
+                val totalFavMin = (totalFavMs / 60_000L).coerceAtLeast(0L)
+                CyberPanel(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .testTag("vault_favorites_header"),
+                    borderColor = KatanaCrimson.copy(alpha = 0.72f),
+                    glowAccent = if (favoriteTracks.isNotEmpty()) KatanaCrimson else null,
+                    cutSize = 8.dp
+                ) {
+                    Column(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(12.dp),
+                        verticalArrangement = Arrangement.spacedBy(10.dp)
+                    ) {
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(10.dp)
+                        ) {
+                            Box(
+                                modifier = Modifier
+                                    .size(40.dp)
+                                    .clip(CutCornerShape(6.dp))
+                                    .background(KatanaCrimson.copy(alpha = 0.18f))
+                                    .border(1.dp, KatanaCrimson, CutCornerShape(6.dp)),
+                                contentAlignment = Alignment.Center
+                            ) {
+                                Icon(
+                                    imageVector = WalkmanIcons.Favorite,
+                                    contentDescription = null,
+                                    tint = KatanaCrimson,
+                                    modifier = Modifier.size(20.dp)
+                                )
+                            }
+                            Column(modifier = Modifier.weight(1f)) {
+                                Text(
+                                    text = stringResource(R.string.vault_favorites_title),
+                                    style = MaterialTheme.typography.titleMedium,
+                                    color = BoneWhite,
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis
+                                )
+                                Text(
+                                    text = "${favoriteTracks.size} TRACKS // ${totalFavMin} MIN",
+                                    style = MaterialTheme.typography.labelSmall,
+                                    color = KatanaCrimson,
+                                    maxLines = 1
+                                )
+                            }
+                        }
+
+                        if (favoriteTracks.isNotEmpty()) {
+                            Row(
+                                modifier = Modifier.fillMaxWidth(),
+                                horizontalArrangement = Arrangement.spacedBy(8.dp)
+                            ) {
+                                CyberTacticalButton(
+                                    onClick = {
+                                        onSelectTrackFromSubset(favoriteTracks, favoriteTracks.first())
+                                    },
+                                    modifier = Modifier
+                                        .weight(1f)
+                                        .height(40.dp),
+                                    containerColor = CyberYellow,
+                                    borderColor = BoneWhite,
+                                    cutSize = 6.dp,
+                                    testTag = "vault_favorites_play_all"
+                                ) {
+                                    Row(
+                                        verticalAlignment = Alignment.CenterVertically,
+                                        horizontalArrangement = Arrangement.spacedBy(4.dp)
+                                    ) {
+                                        Icon(
+                                            imageVector = WalkmanIcons.PlayArrow,
+                                            contentDescription = null,
+                                            tint = VoidBlack,
+                                            modifier = Modifier.size(16.dp)
+                                        )
+                                        Text(
+                                            text = stringResource(R.string.vault_btn_play),
+                                            style = MaterialTheme.typography.labelLarge,
+                                            color = VoidBlack,
+                                            maxLines = 1,
+                                            softWrap = false
+                                        )
+                                    }
+                                }
+                                CyberTacticalButton(
+                                    onClick = {
+                                        val shuffled = favoriteTracks.shuffled()
+                                        onSelectTrackFromSubset(shuffled, shuffled.first())
+                                    },
+                                    modifier = Modifier
+                                        .weight(1f)
+                                        .height(40.dp),
+                                    containerColor = PanelElevated,
+                                    borderColor = NeonCyan,
+                                    cutSize = 6.dp,
+                                    testTag = "vault_favorites_shuffle"
+                                ) {
+                                    Row(
+                                        verticalAlignment = Alignment.CenterVertically,
+                                        horizontalArrangement = Arrangement.spacedBy(4.dp)
+                                    ) {
+                                        Icon(
+                                            imageVector = WalkmanIcons.Shuffle,
+                                            contentDescription = null,
+                                            tint = NeonCyan,
+                                            modifier = Modifier.size(16.dp)
+                                        )
+                                        Text(
+                                            text = stringResource(R.string.vault_favorites_shuffle),
+                                            style = MaterialTheme.typography.labelLarge,
+                                            color = NeonCyan,
+                                            maxLines = 1,
+                                            softWrap = false
+                                        )
+                                    }
+                                }
+                                CyberTacticalButton(
+                                    onClick = { onAddTracksToQueue(favoriteTracks) },
+                                    modifier = Modifier.height(40.dp),
+                                    containerColor = PanelElevated,
+                                    borderColor = SteelBorder,
+                                    cutSize = 6.dp,
+                                    testTag = "vault_favorites_queue_all"
+                                ) {
+                                    Icon(
+                                        imageVector = WalkmanIcons.QueueMusic,
+                                        contentDescription = stringResource(R.string.vault_action_add_queue),
+                                        tint = BoneWhite,
+                                        modifier = Modifier
+                                            .padding(horizontal = 10.dp)
+                                            .size(18.dp)
+                                    )
+                                }
+                            }
+                        }
+                    }
+                }
+
+                if (favoriteTracks.isEmpty()) {
+                    CyberPanel(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .testTag("vault_favorites_empty"),
+                        borderColor = SteelBorder
+                    ) {
+                        Column(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(24.dp),
+                            horizontalAlignment = Alignment.CenterHorizontally,
+                            verticalArrangement = Arrangement.spacedBy(8.dp)
+                        ) {
+                            Icon(
+                                imageVector = WalkmanIcons.FavoriteBorder,
+                                contentDescription = null,
+                                tint = KatanaCrimson.copy(alpha = 0.7f),
+                                modifier = Modifier.size(40.dp)
+                            )
+                            Text(
+                                text = stringResource(R.string.vault_favorites_empty_title),
+                                style = MaterialTheme.typography.titleMedium,
+                                color = CyberYellow
+                            )
+                            Text(
+                                text = stringResource(R.string.vault_favorites_empty_hint),
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MutedSteel
+                            )
+                        }
+                    }
+                } else {
+                    val favListState = rememberLazyListState()
+                    val favScrollScope = rememberCoroutineScope()
+                    val favScrolling = favListState.isScrollInProgress
+                    val showFavScroller = favoriteTracks.size >= 10
+                    Box(modifier = Modifier.weight(1f).fillMaxWidth()) {
+                        LazyColumn(
+                            state = favListState,
+                            modifier = Modifier.fillMaxSize(),
+                            contentPadding = PaddingValues(
+                                end = if (showFavScroller) 26.dp else 0.dp,
+                                bottom = 10.dp
+                            ),
+                            verticalArrangement = Arrangement.spacedBy(8.dp)
+                        ) {
+                            items(
+                                items = favoriteTracks,
+                                key = { "fav_${it.id}" },
+                                contentType = { "fav_track_row" }
+                            ) { track ->
+                                val isCurrent = track.id == currentTrackId
+                                VaultTrackCard(
+                                    track = track,
+                                    isCurrent = isCurrent,
+                                    isPlaying = isCurrent && isPlaying && !favScrolling,
+                                    compactWidth = compactWidth,
+                                    onClick = { onSelectTrackFromSubset(favoriteTracks, track) },
+                                    onToggleFavorite = { onToggleFavorite(track.id) },
+                                    onOpenActions = { actionMenuTrack = track },
+                                    onSwipePlayNext = { onPlayNext(track) },
+                                    modifier = Modifier.animateItem()
+                                )
+                            }
+                        }
+                        VaultFastScroller(
+                            itemCount = favoriteTracks.size,
+                            listState = favListState,
+                            labelAtIndex = { idx ->
+                                favoriteTracks.getOrNull(idx)?.title.orEmpty()
+                            },
+                            onJumpToIndex = { idx ->
+                                favScrollScope.launch {
+                                    favListState.scrollToItem(idx)
                                 }
                             },
                             modifier = Modifier.align(Alignment.CenterEnd)

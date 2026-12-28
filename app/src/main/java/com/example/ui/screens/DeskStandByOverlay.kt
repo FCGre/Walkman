@@ -22,9 +22,17 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.navigationBarsPadding
+import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.animateIntOffsetAsState
+import androidx.compose.animation.core.tween
+import androidx.compose.material3.minimumInteractiveComponentSize
+import androidx.compose.ui.draw.alpha
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.unit.IntOffset
 import androidx.compose.foundation.shape.CutCornerShape
 import com.example.ui.icons.WalkmanIcons
 import androidx.compose.material3.Icon
@@ -36,6 +44,7 @@ import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -127,6 +136,53 @@ fun DeskStandByOverlay(
     }
 
     var showControls by remember { mutableStateOf(true) }
+    var oledDimEnabled by remember { mutableStateOf(true) }
+    var pixelShiftEnabled by remember { mutableStateOf(true) }
+    var shiftStep by remember { mutableIntStateOf(0) }
+
+    // 9-point ±6dp OLED burn-in protection drift cycling every 45 seconds
+    LaunchedEffect(pixelShiftEnabled) {
+        if (!pixelShiftEnabled) {
+            shiftStep = 0
+            return@LaunchedEffect
+        }
+        while (isActive) {
+            delay(45_000L)
+            shiftStep = (shiftStep + 1) % 9
+        }
+    }
+
+    val density = LocalDensity.current
+    val shiftPx = with(density) { 6.dp.roundToPx() }
+    val targetShift = remember(pixelShiftEnabled, shiftStep, shiftPx) {
+        if (!pixelShiftEnabled) {
+            IntOffset.Zero
+        } else {
+            val offsets = arrayOf(
+                IntOffset(0, 0),
+                IntOffset(shiftPx, 0),
+                IntOffset(shiftPx, shiftPx),
+                IntOffset(0, shiftPx),
+                IntOffset(-shiftPx, shiftPx),
+                IntOffset(-shiftPx, 0),
+                IntOffset(-shiftPx, -shiftPx),
+                IntOffset(0, -shiftPx),
+                IntOffset(shiftPx, -shiftPx)
+            )
+            offsets[shiftStep % offsets.size]
+        }
+    }
+    val animatedShift by animateIntOffsetAsState(
+        targetValue = targetShift,
+        animationSpec = tween(durationMillis = 1200),
+        label = "oled_pixel_shift"
+    )
+    val contentAlpha by animateFloatAsState(
+        targetValue = if (!showControls && oledDimEnabled) 0.56f else 1f,
+        animationSpec = tween(durationMillis = 600),
+        label = "oled_idle_dim"
+    )
+
     val timeFormatter = remember { SimpleDateFormat("HH:mm", Locale.US) }
     val secFormatter = remember { SimpleDateFormat("ss", Locale.US) }
     val dateFormatter = remember { SimpleDateFormat("EEE // dd MMM yyyy", Locale.US) }
@@ -168,6 +224,8 @@ fun DeskStandByOverlay(
         BoxWithConstraints(
             modifier = Modifier
                 .fillMaxSize()
+                .offset { animatedShift }
+                .alpha(contentAlpha)
                 .padding(horizontal = 18.dp, vertical = 14.dp)
         ) {
             val isLandscape = maxWidth > maxHeight
@@ -236,7 +294,29 @@ fun DeskStandByOverlay(
                         horizontalArrangement = Arrangement.SpaceBetween,
                         verticalAlignment = Alignment.CenterVertically
                     ) {
-                        CyberBadge(label = "STANDBY TAPE DECK", accentColor = accent, filled = false)
+                        Row(
+                            horizontalArrangement = Arrangement.spacedBy(6.dp),
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            CyberBadge(
+                                label = if (pixelShiftEnabled) "OLED SHIFT" else "SHIFT OFF",
+                                accentColor = if (pixelShiftEnabled) NeonCyan else MutedSteel,
+                                filled = pixelShiftEnabled,
+                                modifier = Modifier
+                                    .minimumInteractiveComponentSize()
+                                    .clickable { pixelShiftEnabled = !pixelShiftEnabled }
+                                    .testTag("desk_standby_pixel_shift_toggle")
+                            )
+                            CyberBadge(
+                                label = if (oledDimEnabled) "DIM" else "FULL",
+                                accentColor = if (oledDimEnabled) accent else MutedSteel,
+                                filled = oledDimEnabled,
+                                modifier = Modifier
+                                    .minimumInteractiveComponentSize()
+                                    .clickable { oledDimEnabled = !oledDimEnabled }
+                                    .testTag("desk_standby_oled_dim_toggle")
+                            )
+                        }
                         Box(
                             modifier = Modifier
                                 .size(48.dp)

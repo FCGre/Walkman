@@ -58,8 +58,11 @@ object InFileTagWriter {
         formatHint: String,
         payload: TagWritePayload
     ): WriteOutcome = withContext(Dispatchers.IO) {
-        val uri = runCatching { uriString.toUri() }.getOrNull()
-            ?: return@withContext WriteOutcome.UnsupportedOrFailed("Invalid file URI")
+        val uri = try {
+            uriString.toUri()
+        } catch (_: Exception) {
+            return@withContext WriteOutcome.UnsupportedOrFailed("Invalid file URI")
+        }
 
         val resolvedPayload = payload.copy()
 
@@ -69,15 +72,22 @@ object InFileTagWriter {
             if (!file.exists() || !file.canWrite()) {
                 return@withContext WriteOutcome.UnsupportedOrFailed("File not writable")
             }
-            val bytes = runCatching { file.readBytes() }.getOrNull()
-                ?: return@withContext WriteOutcome.UnsupportedOrFailed("Unable to read audio file")
+            val bytes = try {
+                file.readBytes()
+            } catch (e: kotlinx.coroutines.CancellationException) {
+                throw e
+            } catch (_: Exception) {
+                return@withContext WriteOutcome.UnsupportedOrFailed("Unable to read audio file")
+            }
             val updated = rewriteBytes(bytes, formatHint, resolvedPayload)
                 ?: return@withContext WriteOutcome.UnsupportedOrFailed("Unsupported audio container")
-            return@withContext runCatching {
+            return@withContext try {
                 file.writeBytes(updated)
                 WriteOutcome.Success(detectContainer(updated, formatHint))
-            }.getOrElse {
-                WriteOutcome.UnsupportedOrFailed(it.message ?: "Write error")
+            } catch (e: kotlinx.coroutines.CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                WriteOutcome.UnsupportedOrFailed(e.message ?: "Write error")
             }
         }
 
@@ -102,6 +112,8 @@ object InFileTagWriter {
                     }
                 } ?: return@withContext WriteOutcome.UnsupportedOrFailed("Cannot open write descriptor")
                 WriteOutcome.Success(detected)
+            } catch (e: kotlinx.coroutines.CancellationException) {
+                throw e
             } catch (sec: SecurityException) {
                 requestMediaStoreConsentOrFail(context, uri, sec)
             } catch (_: Exception) {
@@ -112,14 +124,18 @@ object InFileTagWriter {
                         out.flush()
                     } ?: return@withContext WriteOutcome.UnsupportedOrFailed("Cannot open output stream")
                     WriteOutcome.Success(detected)
+                } catch (e: kotlinx.coroutines.CancellationException) {
+                    throw e
                 } catch (sec2: SecurityException) {
                     requestMediaStoreConsentOrFail(context, uri, sec2)
                 }
             }
+        } catch (e: kotlinx.coroutines.CancellationException) {
+            throw e
         } catch (sec: SecurityException) {
             requestMediaStoreConsentOrFail(context, uri, sec)
-        } catch (t: Throwable) {
-            WriteOutcome.UnsupportedOrFailed(t.message ?: "Tag write failed")
+        } catch (e: Exception) {
+            WriteOutcome.UnsupportedOrFailed(e.message ?: "Tag write failed")
         }
     }
 

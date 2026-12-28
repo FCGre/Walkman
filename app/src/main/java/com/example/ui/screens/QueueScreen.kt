@@ -38,13 +38,21 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
+import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.layout.height
 import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.OutlinedTextFieldDefaults
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.graphics.StrokeCap
+import kotlinx.coroutines.launch
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -112,6 +120,17 @@ fun QueueScreen(
     val activeIdx = queue.indexOfFirst { it.id == currentTrackId }
     var showSavePlaylistDialog by remember { mutableStateOf(false) }
     var savePlaylistName by remember { mutableStateOf("") }
+    var queueSearchQuery by remember { mutableStateOf("") }
+    val filteredQueueEntries = remember(queue, queueSearchQuery) {
+        val q = queueSearchQuery.trim()
+        queue.mapIndexed { idx, track -> idx to track }
+            .filter { (_, t) ->
+                q.isEmpty() ||
+                    t.title.contains(q, ignoreCase = true) ||
+                    t.artist.contains(q, ignoreCase = true) ||
+                    t.album.contains(q, ignoreCase = true)
+            }
+    }
 
     BoxWithConstraints(
         modifier = modifier.fillMaxSize(),
@@ -267,23 +286,87 @@ fun QueueScreen(
                 onPlayRecent = onJumpToTrack
             )
 
+            // Compact Queue Search/Filter bar
+            if (queue.size >= 4 || queueSearchQuery.isNotEmpty()) {
+                OutlinedTextField(
+                    value = queueSearchQuery,
+                    onValueChange = { queueSearchQuery = it },
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .testTag("queue_search_input"),
+                    singleLine = true,
+                    placeholder = {
+                        Text(
+                            text = stringResource(R.string.queue_search_placeholder),
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MutedSteel
+                        )
+                    },
+                    leadingIcon = {
+                        Icon(
+                            imageVector = WalkmanIcons.Search,
+                            contentDescription = null,
+                            tint = NeonCyan,
+                            modifier = Modifier.size(18.dp)
+                        )
+                    },
+                    trailingIcon = {
+                        if (queueSearchQuery.isNotEmpty()) {
+                            IconButton(onClick = { queueSearchQuery = "" }) {
+                                Icon(
+                                    imageVector = WalkmanIcons.Close,
+                                    contentDescription = stringResource(R.string.action_close),
+                                    tint = MutedSteel,
+                                    modifier = Modifier.size(16.dp)
+                                )
+                            }
+                        }
+                    },
+                    textStyle = MaterialTheme.typography.bodyMedium.copy(color = BoneWhite),
+                    shape = cyberCutShape(8.dp),
+                    colors = OutlinedTextFieldDefaults.colors(
+                        focusedBorderColor = CyberYellow,
+                        unfocusedBorderColor = SteelBorder,
+                        focusedContainerColor = ChassisDark,
+                        unfocusedContainerColor = ChassisDark,
+                        cursorColor = CyberYellow
+                    )
+                )
+            }
+
             val listState = rememberLazyListState()
+            val listScope = rememberCoroutineScope()
             val haptics = LocalHapticFeedback.current
             val rowStepPx = with(LocalDensity.current) { 82.dp.toPx() }
             var draggingIndex by remember { mutableIntStateOf(-1) }
             var dragOffsetY by remember { mutableFloatStateOf(0f) }
 
+            val activeVisibleInFiltered = remember(filteredQueueEntries, activeIdx) {
+                filteredQueueEntries.indexOfFirst { it.first == activeIdx }
+            }
+            val showJumpToCurrent by remember(activeVisibleInFiltered, listState) {
+                derivedStateOf {
+                    if (activeVisibleInFiltered < 0) return@derivedStateOf false
+                    val visible = listState.layoutInfo.visibleItemsInfo
+                    if (visible.isEmpty()) return@derivedStateOf false
+                    val first = visible.first().index
+                    val last = visible.last().index
+                    activeVisibleInFiltered < first || activeVisibleInFiltered > last
+                }
+            }
+
+            Box(modifier = Modifier.weight(1f).fillMaxWidth()) {
             LazyColumn(
                 state = listState,
-                modifier = Modifier.weight(1f),
-                contentPadding = PaddingValues(bottom = 12.dp),
+                modifier = Modifier.fillMaxSize(),
+                contentPadding = PaddingValues(bottom = if (showJumpToCurrent) 64.dp else 12.dp),
                 verticalArrangement = Arrangement.spacedBy(7.dp)
             ) {
                 itemsIndexed(
-                    items = queue,
-                    key = { idx, t -> "${t.id}_$idx" },
+                    items = filteredQueueEntries,
+                    key = { _, entry -> "${entry.second.id}_${entry.first}" },
                     contentType = { _, _ -> "queue_item" }
-                ) { index, track ->
+                ) { _, (index, track) ->
                     val isCurrent = track.id == currentTrackId
                     val isUpNext = activeIdx >= 0 && index == activeIdx + 1
                     val isDragging = draggingIndex == index
@@ -418,6 +501,24 @@ fun QueueScreen(
                             verticalAlignment = Alignment.CenterVertically,
                             horizontalArrangement = Arrangement.spacedBy(8.dp)
                         ) {
+                            // Subtle 3-bar tactical drag handle cue (long-press row to reorder)
+                            Canvas(
+                                modifier = Modifier
+                                    .size(width = 10.dp, height = 18.dp)
+                            ) {
+                                val lineColor = if (isDragging) NeonCyan else DimSteel.copy(alpha = 0.85f)
+                                val sw = 1.6.dp.toPx()
+                                listOf(0.2f, 0.5f, 0.8f).forEach { frac ->
+                                    val y = size.height * frac
+                                    drawLine(
+                                        color = lineColor,
+                                        start = Offset(0f, y),
+                                        end = Offset(size.width, y),
+                                        strokeWidth = sw,
+                                        cap = StrokeCap.Round
+                                    )
+                                }
+                            }
                             Text(
                                 text = String.format(java.util.Locale.US, "%02d", index + 1),
                                 style = MaterialTheme.typography.labelMedium.copy(fontSize = 10.5.sp),
@@ -630,6 +731,51 @@ fun QueueScreen(
                     }
                     }
                 }
+            }
+
+            // Floating Jump-to-Current chip when active track is scrolled out of view
+            androidx.compose.animation.AnimatedVisibility(
+                visible = showJumpToCurrent,
+                enter = fadeIn() + slideInVertically { it / 2 },
+                exit = fadeOut() + slideOutVertically { it / 2 },
+                modifier = Modifier
+                    .align(Alignment.BottomEnd)
+                    .padding(end = 4.dp, bottom = 8.dp)
+            ) {
+                Row(
+                    modifier = Modifier
+                        .minimumInteractiveComponentSize()
+                        .height(40.dp)
+                        .clip(cyberCutShape(8.dp))
+                        .background(CyberYellow)
+                        .border(1.2.dp, BoneWhite, cyberCutShape(8.dp))
+                        .clickable {
+                            if (activeVisibleInFiltered >= 0) {
+                                listScope.launch {
+                                    listState.animateScrollToItem(activeVisibleInFiltered)
+                                }
+                            }
+                        }
+                        .padding(horizontal = 12.dp)
+                        .testTag("queue_jump_current_button"),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(5.dp)
+                ) {
+                    Icon(
+                        imageVector = WalkmanIcons.PlayArrow,
+                        contentDescription = null,
+                        tint = VoidBlack,
+                        modifier = Modifier.size(16.dp)
+                    )
+                    Text(
+                        text = stringResource(R.string.queue_jump_current),
+                        style = MaterialTheme.typography.labelMedium,
+                        color = VoidBlack,
+                        maxLines = 1,
+                        softWrap = false
+                    )
+                }
+            }
             }
 
             AnimatedVisibility(

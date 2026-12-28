@@ -37,3 +37,11 @@ HSPLcom/example/audio/ReplayGainScanner;->**(**)**
 HSPLcom/example/viewmodel/BatchMetadataSyncCoordinator;->**(**)**
 HSPLcom/example/viewmodel/ReplayGainScanCoordinator;->**(**)**
 HSPLcom/example/viewmodel/LibraryRefreshCoordinator;->**(**)**
+HSPLcom/example/audio/BassMonoAndMidSideStage;->**(**)**
+HSPLcom/example/ui/components/WaterfallSpectrogramCanvasKt;->**(**)**
+HSPLcom/example/ui/components/CyberSettingsButtonKt;->**(**)**
+HSPLcom/example/ui/components/TrackOverridesManagerDialogKt;->**(**)**
+HSPLcom/example/data/DuplicateTrackFinder;->**(**)**
+HSPLcom/example/data/DspPresetCodec;->**(**)**
+HSPLcom/example/data/ListeningStatsCalculator;->**(**)**
+HSPLcom/example/ui/components/StatsCardRenderer;->**(**)**

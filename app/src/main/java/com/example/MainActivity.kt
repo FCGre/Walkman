@@ -561,7 +561,7 @@ private fun NeoPlayerApp(
     }
 
     val launchAutoEqPicker = {
-        autoEqImportLauncher.launch(arrayOf("text/plain", "text/*", "*/*"))
+        autoEqImportLauncher.launch(arrayOf("application/json", "text/plain", "text/*", "*/*"))
     }
 
     val m3u8ImportLauncher = rememberLauncherForActivityResult(
@@ -639,6 +639,23 @@ private fun NeoPlayerApp(
                 }
                 appContext.startActivity(
                     Intent.createChooser(shareIntent, "Export AutoEQ Text").addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+                )
+            } catch (_: Throwable) {
+            }
+        }
+    }
+
+    val shareDspJsonExport: () -> Unit = remember(appContext, viewModel) {
+        {
+            val exportJson = viewModel.buildDspPresetJson()
+            try {
+                val shareIntent = Intent(Intent.ACTION_SEND).apply {
+                    type = com.example.data.DspPresetCodec.MIME_TYPE
+                    putExtra(Intent.EXTRA_SUBJECT, "Walkman DSP Preset (.json)")
+                    putExtra(Intent.EXTRA_TEXT, exportJson)
+                }
+                appContext.startActivity(
+                    Intent.createChooser(shareIntent, "Share DSP Preset JSON").addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
                 )
             } catch (_: Throwable) {
             }
@@ -866,6 +883,7 @@ private fun NeoPlayerApp(
                                 onBatchEditTags = { tracks -> overlayState.openBatchTagEditor(tracks) },
                                 onImportAutoEq = launchAutoEqPicker,
                                 onExportAutoEqText = shareAutoEqExport,
+                                onExportDspPresetJson = shareDspJsonExport,
                                 onImportM3u8 = launchM3u8Import,
                                 onExportPlaylistM3u8 = launchM3u8Export,
                                 onAttachLrcForTrack = { track -> launchLrcPicker(track.id) },
@@ -946,6 +964,7 @@ private fun NeoPlayerApp(
                                 onBatchEditTags = { tracks -> overlayState.openBatchTagEditor(tracks) },
                                 onImportAutoEq = launchAutoEqPicker,
                                 onExportAutoEqText = shareAutoEqExport,
+                                onExportDspPresetJson = shareDspJsonExport,
                                 onImportM3u8 = launchM3u8Import,
                                 onExportPlaylistM3u8 = launchM3u8Export,
                                 onAttachLrcForTrack = { track -> launchLrcPicker(track.id) },
@@ -1620,6 +1639,7 @@ private fun NeoTabContent(
     onBatchEditTags: (List<AudioTrack>) -> Unit,
     onImportAutoEq: () -> Unit,
     onExportAutoEqText: () -> Unit,
+    onExportDspPresetJson: () -> Unit = {},
     onImportM3u8: () -> Unit,
     onExportPlaylistM3u8: (com.example.model.UserPlaylist) -> Unit,
     onAttachLrcForTrack: (AudioTrack) -> Unit,
@@ -1766,6 +1786,7 @@ private fun NeoTabContent(
                 onUpdateParametricBand = viewModel::updateParametricBand,
                 onImportAutoEqClick = onImportAutoEq,
                 onExportAutoEqText = onExportAutoEqText,
+                onExportDspPresetJson = onExportDspPresetJson,
                 onTogglePureDirect = viewModel::togglePureDirect,
                 onToggleEqEnabled = viewModel::toggleEqEnabled,
                 onSelectPreset = viewModel::selectPreset,

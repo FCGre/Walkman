@@ -315,6 +315,44 @@ object AudioEngineBus {
         _serviceSettingsRevision.update { it + 1 }
     }
 
+    // Non-destructive live auditioning bitmasks for the 5-band Parametric EQ (not saved to presets).
+    private val _parametricSoloMask = MutableStateFlow(0)
+    val parametricSoloMaskFlow: StateFlow<Int> = _parametricSoloMask.asStateFlow()
+
+    private val _parametricMuteMask = MutableStateFlow(0)
+    val parametricMuteMaskFlow: StateFlow<Int> = _parametricMuteMask.asStateFlow()
+
+    @Volatile
+    var parametricSoloMask: Int = 0
+        private set
+
+    @Volatile
+    var parametricMuteMask: Int = 0
+        private set
+
+    fun toggleParametricSolo(bandIndex: Int) {
+        if (bandIndex !in 0..4) return
+        val bit = 1 shl bandIndex
+        val next = parametricSoloMask xor bit
+        parametricSoloMask = next
+        _parametricSoloMask.value = next
+    }
+
+    fun toggleParametricMute(bandIndex: Int) {
+        if (bandIndex !in 0..4) return
+        val bit = 1 shl bandIndex
+        val next = parametricMuteMask xor bit
+        parametricMuteMask = next
+        _parametricMuteMask.value = next
+    }
+
+    fun clearParametricAudition() {
+        parametricSoloMask = 0
+        parametricMuteMask = 0
+        _parametricSoloMask.value = 0
+        _parametricMuteMask.value = 0
+    }
+
     /**
      * Reference-counted UI foreground telemetry state so Activity recreation / config changes
      * can never leave uiTelemetryActive stuck at false while the app is visible.

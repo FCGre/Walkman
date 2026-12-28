@@ -3165,6 +3165,10 @@ class KuroDeckViewModel(
         return DspConfig.exportAutoEqText(AudioEngineBus.currentConfigSnapshot)
     }
 
+    fun buildDspPresetJson(presetName: String = "Walkman DSP Preset"): String {
+        return com.example.data.DspPresetCodec.encode(AudioEngineBus.currentConfigSnapshot, presetName)
+    }
+
     fun updateSpeed(speed: Float) {
         val rounded = (kotlin.math.round(speed.coerceIn(0.25f, 2.50f) * 100f) / 100f)
         val snapped = if (kotlin.math.abs(rounded - 1.0f) < 0.005f) 1.0f else rounded
@@ -3570,15 +3574,29 @@ class KuroDeckViewModel(
         safeScope.launch {
             val context = getApplication<Application>()
             val raw = withContext(Dispatchers.IO) {
-                runCatching {
+                try {
                     context.contentResolver.openInputStream(uri)?.bufferedReader()?.use { it.readText() }
-                }.getOrNull()
+                } catch (e: kotlinx.coroutines.CancellationException) {
+                    throw e
+                } catch (_: Exception) {
+                    null
+                }
             }
             if (raw.isNullOrBlank()) {
-                _uiState.update { it.copy(statusBanner = "AUTOEQ IMPORT FAILED") }
+                _uiState.update { it.copy(statusBanner = "PRESET / AUTOEQ IMPORT FAILED") }
+                return@launch
+            }
+            val decodedJson = com.example.data.DspPresetCodec.decode(raw, AudioEngineBus.currentConfigSnapshot)
+            if (decodedJson != null) {
+                AudioEngineBus.clearParametricAudition()
+                dspManager.updateAndPersistDebounced(_uiState.value.activeOutputRoute, immediateDiskSave = true) {
+                    decodedJson.config
+                }
+                _uiState.update { it.copy(statusBanner = "DSP PRESET IMPORTED // ${decodedJson.name.uppercase()}") }
                 return@launch
             }
             val (parsedPreamp, parsedBands) = DspConfig.parseAutoEqText(raw)
+            AudioEngineBus.clearParametricAudition()
             dspManager.updateAndPersistDebounced(_uiState.value.activeOutputRoute, immediateDiskSave = true) { current ->
                 current.copy(
                     pureDirectBypass = false,
