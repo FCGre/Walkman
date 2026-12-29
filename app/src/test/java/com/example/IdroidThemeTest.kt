@@ -86,7 +86,7 @@ class IdroidThemeTest {
             )
         }
 
-        // Inverted button labels (voidBlack ink on primary cyan / secondary DD gold)
+        // Inverted button labels (voidBlack ink on primary cyan / secondary ice-blue)
         assertTrue(
             "voidBlack on cyberYellow",
             DynamicPaletteExtractor.contrastRatio(p.voidBlack, p.cyberYellow) >= 4.5
@@ -95,6 +95,24 @@ class IdroidThemeTest {
             "voidBlack on neonCyan",
             DynamicPaletteExtractor.contrastRatio(p.voidBlack, p.neonCyan) >= 4.5
         )
+
+        // Authentic iDroid has no yellow/gold/amber tones (blue dominates over red on all UI roles except alert red)
+        val nonAlertColors = listOf(
+            "cyberYellow" to p.cyberYellow,
+            "neonCyan" to p.neonCyan,
+            "phosphorAmber" to p.phosphorAmber,
+            "signalGreen" to p.signalGreen,
+            "boneWhite" to p.boneWhite,
+            "mutedSteel" to p.mutedSteel,
+            "steelBorder" to p.steelBorder,
+            "steelBorderBright" to p.steelBorderBright
+        )
+        nonAlertColors.forEach { (name, color) ->
+            assertTrue(
+                "$name must stay cool cyan/blue (no yellow): r=${color.red}, b=${color.blue}",
+                color.blue >= color.red
+            )
+        }
     }
 
     @Test

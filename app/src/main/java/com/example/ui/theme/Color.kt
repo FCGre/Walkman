@@ -154,26 +154,26 @@ object NeoPalettes {
     )
 
     // 7. iDROID MGSV (Metal Gear Solid V: The Phantom Pain Holographic Tactical OS)
-    // Iconic holographic aqua-cyan projection paired with Diamond Dogs tactical gold-amber
-    // over deep oceanic Mother Base midnight surfaces.
+    // Authentic monochrome holographic aqua-cyan & ice-blue wireframe projection
+    // over deep oceanic slate surfaces, with red reserved strictly for alert status.
     val IdroidMgsv = NeoThemeSpec(
-        voidBlack = Color(0xFF040B10),
-        chassisDark = Color(0xFF07131B),
-        panelSlate = Color(0xFF0B1D28),
-        panelElevated = Color(0xFF112A3A),
-        steelBorder = Color(0xFF1D4C64),
-        steelBorderBright = Color(0xFF3393BC),
-        cyberYellow = Color(0xFF5FE2FF),      // Primary: iDroid Holographic Aqua-Cyan
-        cyberYellowDim = Color(0xFF155166),
-        neonCyan = Color(0xFFF5B82E),         // Secondary: Diamond Dogs Gold-Amber
-        neonCyanDim = Color(0xFF6E4E0D),
-        katanaCrimson = Color(0xFFFF4B2B),    // Alert / Combat Status Vermilion
-        katanaCrimsonDim = Color(0xFF6E1C0E),
-        phosphorAmber = Color(0xFFFFC947),    // Objective Marker Amber
-        signalGreen = Color(0xFF66F5A8),      // S-Rank / Intel Verified Mint
-        boneWhite = Color(0xFFE6F7FF),        // Cold Hologram Ice-White
-        mutedSteel = Color(0xFF7FB0C7),       // Tactical Readout Blue-Gray
-        dimSteel = Color(0xFF416678)          // Subdued Crosshair Slate
+        voidBlack = Color(0xFF03090E),
+        chassisDark = Color(0xFF061119),
+        panelSlate = Color(0xFF091A25),
+        panelElevated = Color(0xFF0F2736),
+        steelBorder = Color(0xFF194960),
+        steelBorderBright = Color(0xFF2D8AB0),
+        cyberYellow = Color(0xFF5CE4FF),      // Primary: iDroid Holographic Aqua-Cyan
+        cyberYellowDim = Color(0xFF134E63),
+        neonCyan = Color(0xFFB8F4FF),         // Secondary: Hologram Ice-Blue Highlight
+        neonCyanDim = Color(0xFF1E5C70),
+        katanaCrimson = Color(0xFFFF3B30),    // Alert / Hostile Status Red
+        katanaCrimsonDim = Color(0xFF6B1713),
+        phosphorAmber = Color(0xFF42B8F5),    // Sonar Telemetry Sky-Blue
+        signalGreen = Color(0xFF5CF2D6),      // Intel Verified / S-Rank Seafoam
+        boneWhite = Color(0xFFE6F9FF),        // Cold Hologram Ice-White
+        mutedSteel = Color(0xFF7EB5CC),       // Tactical Readout Blue-Gray
+        dimSteel = Color(0xFF3F687B)          // Subdued Crosshair Slate
     )
 
     fun resolve(

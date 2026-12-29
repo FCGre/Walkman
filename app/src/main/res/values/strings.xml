@@ -524,9 +524,9 @@
     <string name="queue_jump_current">CURRENT</string>
     <string name="theme_idroid_badge">MOTHER BASE // DIAMOND DOGS</string>
     <string name="theme_idroid_title">iDROID HOLOGRAPHIC OS</string>
-    <string name="theme_idroid_desc">Aqua-cyan wireframe projection, tactical gold markers, corner reticles &amp; Mother Base radar sweep.</string>
+    <string name="theme_idroid_desc">Cool cyan &amp; ice-blue wireframe projection, corner reticles &amp; Mother Base radar sweep.</string>
     <string name="theme_idroid_swatch_holo">HOLO</string>
-    <string name="theme_idroid_swatch_dd">GOLD</string>
+    <string name="theme_idroid_swatch_dd">ICE</string>
     <string name="theme_idroid_swatch_alert">ALERT</string>
     <string name="theme_idroid_swatch_rank">S-RANK</string>
 </resources>

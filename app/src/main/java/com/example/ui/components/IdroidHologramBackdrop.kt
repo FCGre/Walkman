@@ -45,7 +45,7 @@ fun IdroidHologramBackdrop(
     modifier: Modifier = Modifier
 ) {
     val holoCyan = if (chronosActive) KatanaCrimson else CyberYellow
-    val tacticalGold = NeonCyan
+    val iceHighlight = NeonCyan
     val gridColor = if (oledPureBlack) holoCyan.copy(alpha = 0.055f) else SteelBorderBright.copy(alpha = 0.14f)
     val tickColor = holoCyan.copy(alpha = if (oledPureBlack) 0.10f else 0.22f)
     val animate = HardwareProfile.current.enablePulseAnimations
@@ -129,7 +129,7 @@ fun IdroidHologramBackdrop(
                         )
                         drawCircle(
                             brush = Brush.radialGradient(
-                                colors = listOf(tacticalGold.copy(alpha = 0.045f), Color.Transparent),
+                                colors = listOf(iceHighlight.copy(alpha = 0.04f), Color.Transparent),
                                 center = Offset(w * 0.86f, h * 0.82f),
                                 radius = w * 0.65f
                             ),
@@ -198,7 +198,7 @@ fun IdroidHologramBackdrop(
                         style = arcStroke
                     )
                     drawArc(
-                        color = tacticalGold.copy(alpha = 0.24f),
+                        color = iceHighlight.copy(alpha = 0.24f),
                         startAngle = -35f,
                         sweepAngle = 52f,
                         useCenter = false,
@@ -207,14 +207,14 @@ fun IdroidHologramBackdrop(
                         style = Stroke(width = 2.dp.toPx(), cap = StrokeCap.Butt)
                     )
                     drawPath(hexPath, color = holoCyan.copy(alpha = 0.11f), style = arcStroke)
-                    drawPath(diamondPath, color = tacticalGold.copy(alpha = 0.16f), style = arcStroke)
+                    drawPath(diamondPath, color = iceHighlight.copy(alpha = 0.16f), style = arcStroke)
 
                     // Azimuth cardinal ticks around radar ring
                     for (deg in 0 until 360 step 30) {
                         val rad = deg * (PI / 180.0)
                         val innerTick = if (deg % 90 == 0) outerR * 0.90f else outerR * 0.95f
                         drawLine(
-                            color = if (deg % 90 == 0) tacticalGold.copy(alpha = 0.22f) else holoCyan.copy(alpha = 0.12f),
+                            color = if (deg % 90 == 0) iceHighlight.copy(alpha = 0.22f) else holoCyan.copy(alpha = 0.12f),
                             start = Offset(center.x + innerTick * cos(rad).toFloat(), center.y + innerTick * sin(rad).toFloat()),
                             end = Offset(center.x + outerR * cos(rad).toFloat(), center.y + outerR * sin(rad).toFloat()),
                             strokeWidth = if (deg % 90 == 0) 1.5.dp.toPx() else 0.8.dp.toPx()
@@ -253,7 +253,7 @@ fun IdroidHologramBackdrop(
                     cap = StrokeCap.Round
                 )
                 drawCircle(
-                    color = tacticalGold.copy(alpha = 0.45f),
+                    color = iceHighlight.copy(alpha = 0.50f),
                     radius = 2.5.dp.toPx(),
                     center = Offset(center.x + outerR, center.y)
                 )

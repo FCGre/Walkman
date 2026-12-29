@@ -179,15 +179,15 @@ fun CyberPanel(
                         )
                         // Iconic MGSV L-shaped targeting corner reticles (top-left & bottom-right)
                         val reticleCyan = SteelBorderBright.copy(alpha = 0.92f * alpha)
-                        val reticleGold = NeonCyan.copy(alpha = 0.85f * alpha)
+                        val reticleHighlight = NeonCyan.copy(alpha = 0.85f * alpha)
                         // Top-left L bracket
                         drawLine(reticleCyan, Offset(inset, inset), Offset(inset + bracketLen, inset), bracketStroke)
                         drawLine(reticleCyan, Offset(inset, inset), Offset(inset, inset + bracketLen), bracketStroke)
-                        // Bottom-right L bracket (Diamond Dogs gold accent)
+                        // Bottom-right L bracket (hologram ice-blue highlight)
                         val brX = size.width - inset
                         val brY = size.height - inset
-                        drawLine(reticleGold, Offset(brX - bracketLen, brY), Offset(brX, brY), bracketStroke)
-                        drawLine(reticleGold, Offset(brX, brY - bracketLen), Offset(brX, brY), bracketStroke)
+                        drawLine(reticleHighlight, Offset(brX - bracketLen, brY), Offset(brX, brY), bracketStroke)
+                        drawLine(reticleHighlight, Offset(brX, brY - bracketLen), Offset(brX, brY), bracketStroke)
                     }
                 }
             },
