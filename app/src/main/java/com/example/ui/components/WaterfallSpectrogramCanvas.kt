@@ -18,6 +18,8 @@ import com.example.model.AudioTelemetry
 import com.example.ui.theme.CyberYellow
 import com.example.ui.theme.KatanaCrimson
 import com.example.ui.theme.NeonCyan
+import com.example.ui.theme.NeoThemeState
+import com.example.ui.theme.SteelBorderBright
 import com.example.ui.theme.VoidBlack
 import kotlinx.coroutines.flow.StateFlow
 
@@ -70,10 +72,19 @@ fun WaterfallSpectrogramCanvas(
             for (c in 0 until cols) {
                 val v = slice[c]
                 if (v < 0.03f) continue
-                val color = when {
-                    v < 0.35f -> lerp(VoidBlack, accentColor, v / 0.35f)
-                    v < 0.72f -> lerp(accentColor, CyberYellow, (v - 0.35f) / 0.37f)
-                    else -> lerp(CyberYellow, KatanaCrimson, ((v - 0.72f) / 0.28f).coerceIn(0f, 1f))
+                val color = if (NeoThemeState.isIdroidMode) {
+                    when {
+                        v < 0.34f -> lerp(VoidBlack, SteelBorderBright, v / 0.34f)
+                        v < 0.72f -> lerp(SteelBorderBright, CyberYellow, (v - 0.34f) / 0.38f)
+                        v < 0.90f -> lerp(CyberYellow, NeonCyan, (v - 0.72f) / 0.18f)
+                        else -> lerp(NeonCyan, KatanaCrimson, ((v - 0.90f) / 0.10f).coerceIn(0f, 1f))
+                    }
+                } else {
+                    when {
+                        v < 0.35f -> lerp(VoidBlack, accentColor, v / 0.35f)
+                        v < 0.72f -> lerp(accentColor, CyberYellow, (v - 0.35f) / 0.37f)
+                        else -> lerp(CyberYellow, KatanaCrimson, ((v - 0.72f) / 0.28f).coerceIn(0f, 1f))
+                    }
                 }
                 drawRect(
                     color = color,

@@ -180,26 +180,36 @@ fun CrtScopeOverlay(
                         verticalAlignment = Alignment.CenterVertically,
                         horizontalArrangement = Arrangement.spacedBy(6.dp)
                     ) {
+                        val isIdroidScope = com.example.ui.theme.NeoThemeState.isIdroidMode
+                        val frozenTint = if (isIdroidScope) NeonCyan else PhosphorAmber
                         Box(
                             modifier = Modifier
                                 .size(7.dp)
                                 .clip(CircleShape)
                                 .background(
                                     when {
-                                        isFrozen -> PhosphorAmber
+                                        isFrozen -> frozenTint
                                         isPlaying -> SignalGreen
                                         else -> DimSteel
                                     }
                                 )
                         )
                         Text(
-                            text = when {
-                                isFrozen -> "CRT OSCILLOSCOPE // HOLD FROZEN"
-                                isPlaying -> "CRT OSCILLOSCOPE // LIVE PCM"
-                                else -> "CRT OSCILLOSCOPE // STANDBY"
+                            text = if (isIdroidScope) {
+                                when {
+                                    isFrozen -> stringResource(R.string.idroid_scope_frozen)
+                                    isPlaying -> stringResource(R.string.idroid_scope_live)
+                                    else -> stringResource(R.string.idroid_scope_standby)
+                                }
+                            } else {
+                                when {
+                                    isFrozen -> "CRT OSCILLOSCOPE // HOLD FROZEN"
+                                    isPlaying -> "CRT OSCILLOSCOPE // LIVE PCM"
+                                    else -> "CRT OSCILLOSCOPE // STANDBY"
+                                }
                             },
                             style = MaterialTheme.typography.labelSmall.copy(fontSize = 9.sp),
-                            color = if (isFrozen) PhosphorAmber else CyberYellow,
+                            color = if (isFrozen) frozenTint else CyberYellow,
                             maxLines = 1,
                             overflow = TextOverflow.Ellipsis
                         )
@@ -584,6 +594,7 @@ private fun CrtOscilloscopeTube(
     val boneColor = BoneWhite
     val borderCol = SteelBorder
 
+    val isIdroidScopeTube = com.example.ui.theme.NeoThemeState.isIdroidMode
     Box(
         modifier = modifier
             .clip(CutCornerShape(topEnd = 16.dp, bottomStart = 16.dp))
@@ -594,7 +605,7 @@ private fun CrtOscilloscopeTube(
             )
             .border(
                 width = 1.5.dp,
-                color = (if (isFrozen) PhosphorAmber else primaryColor).copy(alpha = 0.68f),
+                color = (if (isFrozen) (if (isIdroidScopeTube) secondaryColor else PhosphorAmber) else primaryColor).copy(alpha = 0.68f),
                 shape = CutCornerShape(topEnd = 16.dp, bottomStart = 16.dp)
             )
     ) {
@@ -952,6 +963,19 @@ private fun CrtOscilloscopeTube(
         }
         }
 
+        if (isIdroidScopeTube) {
+            Canvas(modifier = Modifier.fillMaxSize()) {
+                val inset = 6.dp.toPx()
+                val len = 18.dp.toPx()
+                val stroke = 1.8.dp.toPx()
+                drawLine(primaryColor, Offset(inset, inset), Offset(inset + len, inset), stroke)
+                drawLine(primaryColor, Offset(inset, inset), Offset(inset, inset + len), stroke)
+                val rx = size.width - inset
+                val ry = size.height - inset
+                drawLine(secondaryColor, Offset(rx - len, ry), Offset(rx, ry), stroke)
+                drawLine(secondaryColor, Offset(rx, ry - len), Offset(rx, ry), stroke)
+            }
+        }
         CrtScanlineOverlay(chronosActive = false, bassEnergy = AudioEngineBus.liveBassEnergy)
 
         Text(

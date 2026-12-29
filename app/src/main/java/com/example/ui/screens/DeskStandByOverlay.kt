@@ -221,6 +221,13 @@ fun DeskStandByOverlay(
             .navigationBarsPadding()
             .testTag("desk_standby_overlay")
     ) {
+        if (com.example.ui.theme.NeoThemeState.isIdroidMode) {
+            com.example.ui.components.IdroidHologramBackdrop(
+                chronosActive = chronosActive,
+                oledPureBlack = true,
+                modifier = Modifier.alpha(if (!showControls && oledDimEnabled) 0.42f else 0.72f)
+            )
+        }
         BoxWithConstraints(
             modifier = Modifier
                 .fillMaxSize()
@@ -435,6 +442,15 @@ private fun DeskClockBlock(
             horizontalAlignment = Alignment.CenterHorizontally,
             verticalArrangement = Arrangement.spacedBy(4.dp)
         ) {
+            if (com.example.ui.theme.NeoThemeState.isIdroidMode) {
+                Text(
+                    text = stringResource(R.string.idroid_standby_badge),
+                    style = MaterialTheme.typography.labelSmall.copy(fontSize = 9.5.sp, letterSpacing = 1.6.sp),
+                    color = NeonCyan.copy(alpha = 0.85f),
+                    maxLines = 1,
+                    softWrap = false
+                )
+            }
             Row(
                 verticalAlignment = Alignment.Bottom,
                 horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.CenterHorizontally)

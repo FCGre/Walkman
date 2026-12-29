@@ -78,6 +78,7 @@ fun KuroDeckTheme(
     NeoThemeState.mutedSteel = mutedSteel
     NeoThemeState.dimSteel = dimSteel
     NeoThemeState.isIdroidMode = (themeMode == NeoThemeMode.IDROID_MGSV)
+    AudioEngineBus.idroidSfxMode = NeoThemeState.isIdroidMode
 
     val colorScheme = if (themeMode.isLightTheme) {
         lightColorScheme(

@@ -529,4 +529,9 @@
     <string name="theme_idroid_swatch_dd">ICE</string>
     <string name="theme_idroid_swatch_alert">ALERT</string>
     <string name="theme_idroid_swatch_rank">S-RANK</string>
+    <string name="idroid_standby_badge">iDROID // STANDBY OS</string>
+    <string name="sfx_idroid_mode_hint">iDROID BEEP</string>
+    <string name="idroid_scope_live">iDROID SCOPE // LIVE PCM</string>
+    <string name="idroid_scope_frozen">iDROID SCOPE // HOLD FROZEN</string>
+    <string name="idroid_scope_standby">iDROID SCOPE // STANDBY</string>
 </resources>

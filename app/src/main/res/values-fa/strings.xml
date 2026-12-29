@@ -527,4 +527,9 @@
     <string name="theme_idroid_swatch_dd">یخی</string>
     <string name="theme_idroid_swatch_alert">هشدار</string>
     <string name="theme_idroid_swatch_rank">رتبه S</string>
+    <string name="idroid_standby_badge">iDROID // حالت استندبای</string>
+    <string name="sfx_idroid_mode_hint">بیپ iDROID</string>
+    <string name="idroid_scope_live">اسکوپ iDROID // سیگنال زنده</string>
+    <string name="idroid_scope_frozen">اسکوپ iDROID // توقف تصویر</string>
+    <string name="idroid_scope_standby">اسکوپ iDROID // آماده</string>
 </resources>

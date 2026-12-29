@@ -356,3 +356,64 @@ fun IdroidDiamondCrest(
         drawCircle(color = accentColor, radius = 2.2.dp.toPx(), center = Offset(cx, cy))
     }
 }
+
+/**
+ * Brief one-shot holographic scanline boot flash played when entering the MGSV iDroid theme.
+ * Honors [HardwareProfile.current.enablePulseAnimations] so ECO mode stays instant and crisp.
+ */
+@Composable
+fun IdroidBootFlashOverlay(
+    oledPureBlack: Boolean = false,
+    modifier: Modifier = Modifier
+) {
+    if (!HardwareProfile.current.enablePulseAnimations) return
+    val progress = androidx.compose.runtime.remember { androidx.compose.animation.core.Animatable(0f) }
+    androidx.compose.runtime.LaunchedEffect(Unit) {
+        progress.snapTo(0f)
+        progress.animateTo(
+            targetValue = 1f,
+            animationSpec = tween(durationMillis = 480, easing = LinearEasing)
+        )
+    }
+    if (progress.value >= 0.995f) return
+
+    val holoCyan = CyberYellow
+    val iceBlue = NeonCyan
+    Canvas(
+        modifier = modifier
+            .fillMaxSize()
+            .testTag("idroid_boot_flash_overlay")
+    ) {
+        val p = progress.value
+        val w = size.width
+        val h = size.height
+        val scanY = p * h
+        val fade = (1f - p).coerceIn(0f, 1f)
+        val bandH = 68.dp.toPx()
+
+        drawRect(
+            color = holoCyan.copy(alpha = (if (oledPureBlack) 0.05f else 0.09f) * fade)
+        )
+        drawRect(
+            brush = Brush.verticalGradient(
+                colors = listOf(
+                    Color.Transparent,
+                    holoCyan.copy(alpha = 0.24f * fade),
+                    iceBlue.copy(alpha = 0.36f * fade),
+                    Color.Transparent
+                ),
+                startY = scanY - bandH,
+                endY = scanY + 12.dp.toPx()
+            ),
+            topLeft = Offset(0f, scanY - bandH),
+            size = Size(w, bandH + 12.dp.toPx())
+        )
+        drawLine(
+            color = iceBlue.copy(alpha = 0.72f * fade),
+            start = Offset(0f, scanY),
+            end = Offset(w, scanY),
+            strokeWidth = 2.dp.toPx()
+        )
+    }
+}
+

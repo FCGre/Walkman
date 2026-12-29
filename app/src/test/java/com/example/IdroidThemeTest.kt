@@ -13,10 +13,23 @@ import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.unit.dp
+import android.content.Context
+import android.graphics.Bitmap
+import android.graphics.Canvas
+import androidx.test.core.app.ApplicationProvider
+import com.example.audio.AudioEngineBus
+import com.example.audio.WalkmanSfxEngine
+import com.example.data.StatsSummary
+import com.example.data.StatsTimeRange
+import com.example.model.AudioTrack
+import com.example.model.DspConfig
 import com.example.model.NeoThemeMode
 import com.example.ui.components.CyberPanel
+import com.example.ui.components.IdroidBootFlashOverlay
 import com.example.ui.components.IdroidDiamondCrest
 import com.example.ui.components.IdroidHologramBackdrop
+import com.example.ui.components.NowPlayingCardRenderer
+import com.example.ui.components.StatsCardRenderer
 import com.example.ui.theme.DynamicPaletteExtractor
 import com.example.ui.theme.KuroDeckTheme
 import com.example.ui.theme.NeoPalettes
@@ -128,11 +141,13 @@ class IdroidThemeTest {
         }
         composeRule.waitForIdle()
         assertTrue(NeoThemeState.isIdroidMode)
+        assertTrue(AudioEngineBus.idroidSfxMode)
         composeRule.onNodeWithTag("idroid_test_panel").assertIsDisplayed()
 
         composeRule.runOnIdle { mode = NeoThemeMode.CYBERPUNK }
         composeRule.waitForIdle()
         assertFalse(NeoThemeState.isIdroidMode)
+        assertFalse(AudioEngineBus.idroidSfxMode)
     }
 
     @Test
@@ -141,6 +156,7 @@ class IdroidThemeTest {
             KuroDeckTheme(themeMode = NeoThemeMode.IDROID_MGSV) {
                 Box(modifier = Modifier.size(360.dp, 640.dp)) {
                     IdroidHologramBackdrop(chronosActive = false, oledPureBlack = false)
+                    IdroidBootFlashOverlay(oledPureBlack = false)
                     IdroidDiamondCrest(modifier = Modifier.size(48.dp).testTag("idroid_diamond_crest"))
                 }
             }
@@ -148,5 +164,76 @@ class IdroidThemeTest {
         composeRule.waitForIdle()
         composeRule.onNodeWithTag("idroid_hologram_backdrop").assertIsDisplayed()
         composeRule.onNodeWithTag("idroid_diamond_crest").assertIsDisplayed()
+    }
+
+    @Test
+    fun idroidSfxBank_synthesizesDistinctBoundedWaveforms() {
+        WalkmanSfxEngine.SfxType.entries.forEach { type ->
+            val analog = WalkmanSfxEngine.synthesizePcm(type, idroidMode = false)
+            val idroid = WalkmanSfxEngine.synthesizePcm(type, idroidMode = true)
+            assertTrue("idroid $type must be non-empty", idroid.isNotEmpty())
+            assertTrue("idroid $type must have audible peak", idroid.maxOf { kotlin.math.abs(it.toInt()) } > 2500)
+            assertFalse(
+                "idroid $type must differ from analog cassette foley",
+                analog.contentEquals(idroid)
+            )
+        }
+    }
+
+    @Test
+    fun idroidShareCards_renderCoolCyanWithoutYellow() {
+        val context = ApplicationProvider.getApplicationContext<Context>()
+        val track = AudioTrack(
+            id = "t1",
+            title = "Quiet's Theme",
+            artist = "Stefanie Joosten",
+            album = "MGSV Soundtrack",
+            uri = "content://media/t1",
+            durationMs = 240_000L,
+            formatLabel = "FLAC",
+            sampleRateHz = 96_000,
+            bitDepth = 24,
+            bitrateKbps = 2400,
+            isLossless = true
+        )
+        val p = NeoPalettes.IdroidMgsv
+        val poster = NowPlayingCardRenderer.renderBitmap(
+            context = context,
+            track = track,
+            dspConfig = DspConfig(),
+            momentaryLufs = -14.2f,
+            palette = NowPlayingCardRenderer.PosterPalette(
+                bg = p.voidBlack,
+                panel = p.panelSlate,
+                primary = p.cyberYellow,
+                secondary = p.neonCyan,
+                text = p.boneWhite,
+                muted = p.mutedSteel,
+                border = p.steelBorder,
+                idroidStyle = true
+            )
+        )
+        assertEquals(1080, poster.width)
+        assertEquals(1350, poster.height)
+        poster.recycle()
+
+        val summary = StatsSummary(
+            range = StatsTimeRange.ALL,
+            totalMs = 3_600_000L,
+            totalPlays = 12,
+            losslessPct = 100,
+            topTracks = emptyList(),
+            topArtists = emptyList(),
+            topAlbums = emptyList(),
+            recent = emptyList()
+        )
+        val statsBmp = Bitmap.createBitmap(1080, 1350, Bitmap.Config.ARGB_8888)
+        StatsCardRenderer.drawCard(Canvas(statsBmp), summary, idroidMode = true)
+        val cornerPx = statsBmp.getPixel(36, 36)
+        assertTrue(
+            "Stats card in iDroid mode must use cool cyan/blue instead of yellow",
+            android.graphics.Color.blue(cornerPx) >= android.graphics.Color.red(cornerPx)
+        )
+        statsBmp.recycle()
     }
 }

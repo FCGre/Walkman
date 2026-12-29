@@ -235,6 +235,7 @@ fun DeckScreen(
                     )
                     DeckArtworkArea(
                         currentTrack = currentTrack,
+                        trackIndex = trackIndex,
                         trackChangeDirection = trackChangeDirection,
                         isPlaying = isPlaying,
                         telemetryFlow = telemetryFlow,
@@ -362,6 +363,7 @@ fun DeckScreen(
                 // 3. Flexible Center Artwork (exact square clamp prevents cutoffs across all aspect ratios)
                 DeckArtworkArea(
                     currentTrack = currentTrack,
+                    trackIndex = trackIndex,
                     trackChangeDirection = trackChangeDirection,
                     isPlaying = isPlaying,
                     telemetryFlow = telemetryFlow,
@@ -534,13 +536,23 @@ private fun WalkmanInteractiveBrandBlock(
     modifier: Modifier = Modifier
 ) {
     val haptics = rememberCyberHaptics()
-    val taglines = remember {
-        listOf(
-            "WALKMAN // 64B FLOAT DSP",
-            "HI-RES TAPE ENGINE",
-            "ZERO-CLIP ANALOG PATH",
-            "FCGRE SIGNAL CORE"
-        )
+    val isIdroidBrand = com.example.ui.theme.NeoThemeState.isIdroidMode
+    val taglines = remember(isIdroidBrand) {
+        if (isIdroidBrand) {
+            listOf(
+                "iDROID // AUDIO LOG",
+                "MOTHER BASE SIGNAL CORE",
+                "ZERO-CLIP HOLOGRAM PATH",
+                "32-BIT FLOAT TELEMETRY"
+            )
+        } else {
+            listOf(
+                "WALKMAN // 64B FLOAT DSP",
+                "HI-RES TAPE ENGINE",
+                "ZERO-CLIP ANALOG PATH",
+                "FCGRE SIGNAL CORE"
+            )
+        }
     }
     var tapCount by remember { mutableIntStateOf(0) }
     var glitchShift by remember { mutableFloatStateOf(0f) }
@@ -599,24 +611,27 @@ private fun WalkmanInteractiveBrandBlock(
     ) {
         Box(contentAlignment = Alignment.CenterStart) {
             val shiftPx = glitchShift.roundToInt()
+            val brandLabel = if (isIdroidBrand) "iDROID" else "WALKMAN"
             Text(
-                text = "WALKMAN",
+                text = brandLabel,
                 style = brandStyle,
-                color = NeonCyan.copy(alpha = 0.56f),
+                color = NeonCyan.copy(alpha = if (isIdroidBrand) 0.44f else 0.56f),
                 maxLines = 1,
                 softWrap = false,
                 modifier = Modifier.offset { IntOffset(-2 - shiftPx, 0) }
             )
+            if (!isIdroidBrand) {
+                Text(
+                    text = brandLabel,
+                    style = brandStyle,
+                    color = KatanaCrimson.copy(alpha = 0.60f),
+                    maxLines = 1,
+                    softWrap = false,
+                    modifier = Modifier.offset { IntOffset(2 + shiftPx, 0) }
+                )
+            }
             Text(
-                text = "WALKMAN",
-                style = brandStyle,
-                color = KatanaCrimson.copy(alpha = 0.60f),
-                maxLines = 1,
-                softWrap = false,
-                modifier = Modifier.offset { IntOffset(2 + shiftPx, 0) }
-            )
-            Text(
-                text = "WALKMAN",
+                text = brandLabel,
                 style = brandStyle,
                 color = CyberYellow,
                 maxLines = 1,
@@ -677,16 +692,24 @@ private fun DeckHeaderCodecSubtitle(
     val btSuffix = if (btBattery != null && !telemetry.outputDeviceLabel.contains("%")) {
         " // $btBattery%"
     } else ""
+    val isIdroidSubtitle = com.example.ui.theme.NeoThemeState.isIdroidMode
+    val isClipping = telemetry.peakClipLeft || telemetry.peakClipRight
+    val subtitleText = if (isIdroidSubtitle) {
+        val statusPrefix = if (isClipping) "CLIP // " else "SIGNAL // "
+        "$statusPrefix${telemetry.activeCodec} ${rateKhz}KHZ // ${telemetry.outputDeviceLabel}$btSuffix"
+    } else {
+        "${telemetry.activeCodec} // ${rateKhz}KHZ // ${telemetry.outputDeviceLabel}$btSuffix"
+    }
     Row(
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(5.dp)
     ) {
         CyberMarqueeText(
-            text = "${telemetry.activeCodec} // ${rateKhz}KHZ // ${telemetry.outputDeviceLabel}$btSuffix",
+            text = subtitleText,
             style = MaterialTheme.typography.labelMedium.copy(
                 fontSize = if (compactWidth) 9.5.sp else 10.5.sp
             ),
-            color = MutedSteel
+            color = if (isIdroidSubtitle && isClipping) KatanaCrimson else MutedSteel
         )
         if (AudioEngineBus.usbDacDirectRateEnabled && AudioEngineBus.supportedUsbDacRates.isNotEmpty()) {
             Box(
@@ -1039,6 +1062,7 @@ private fun DeckHeaderAbLoopSection(
 @Composable
 private fun DeckArtworkArea(
     currentTrack: AudioTrack?,
+    trackIndex: Int = -1,
     trackChangeDirection: Int,
     isPlaying: Boolean,
     telemetryFlow: StateFlow<AudioTelemetry>,
@@ -1062,22 +1086,46 @@ private fun DeckArtworkArea(
     ) {
         if (currentTrack != null) {
             val artSize = minOf(maxWidth, maxHeight, 296.dp).coerceAtLeast(108.dp)
-            DeckReactiveArtwork(
-                track = currentTrack,
-                direction = trackChangeDirection,
-                isPlaying = isPlaying,
-                telemetryFlow = telemetryFlow,
-                chronosActive = chronosActive,
-                playbackSpeed = playbackSpeed,
-                deckCassetteView = deckCassetteView,
-                onToggleCassetteView = onToggleCassetteView,
-                onStepFineVolume = onStepFineVolume,
-                onSwipeNext = onNext,
-                onSwipePrevious = onPrevious,
-                seekStepSeconds = seekStepSeconds,
-                onDoubleTapSeek = onSeekBySeconds,
-                modifier = Modifier.size(artSize)
-            )
+            Box(modifier = Modifier.size(artSize)) {
+                DeckReactiveArtwork(
+                    track = currentTrack,
+                    direction = trackChangeDirection,
+                    isPlaying = isPlaying,
+                    telemetryFlow = telemetryFlow,
+                    chronosActive = chronosActive,
+                    playbackSpeed = playbackSpeed,
+                    deckCassetteView = deckCassetteView,
+                    onToggleCassetteView = onToggleCassetteView,
+                    onStepFineVolume = onStepFineVolume,
+                    onSwipeNext = onNext,
+                    onSwipePrevious = onPrevious,
+                    seekStepSeconds = seekStepSeconds,
+                    onDoubleTapSeek = onSeekBySeconds,
+                    modifier = Modifier.fillMaxSize()
+                )
+                if (com.example.ui.theme.NeoThemeState.isIdroidMode) {
+                    val tapeNum = if (trackIndex >= 0) (trackIndex + 1).coerceAtMost(99) else 1
+                    val tapeShape = CutCornerShape(topEnd = 5.dp, bottomStart = 5.dp)
+                    Box(
+                        modifier = Modifier
+                            .align(Alignment.TopStart)
+                            .padding(8.dp)
+                            .clip(tapeShape)
+                            .background(VoidBlack.copy(alpha = 0.78f))
+                            .border(1.dp, CyberYellow.copy(alpha = 0.85f), tapeShape)
+                            .padding(horizontal = 7.dp, vertical = 3.dp)
+                            .testTag("idroid_deck_tape_badge")
+                    ) {
+                        Text(
+                            text = String.format(Locale.US, "TAPE %02d", tapeNum),
+                            style = MaterialTheme.typography.labelSmall.copy(fontSize = 9.sp, letterSpacing = 1.sp),
+                            color = NeonCyan,
+                            maxLines = 1,
+                            softWrap = false
+                        )
+                    }
+                }
+            }
         } else {
             CyberPanel(
                 modifier = Modifier.fillMaxWidth(),

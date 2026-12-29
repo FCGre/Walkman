@@ -46,7 +46,8 @@ object NowPlayingCardRenderer {
         val secondary: Color,
         val text: Color,
         val muted: Color,
-        val border: Color
+        val border: Color,
+        val idroidStyle: Boolean = false
     )
 
     suspend fun renderAndSharePoster(
@@ -158,6 +159,10 @@ object NowPlayingCardRenderer {
             }
         )
 
+        if (palette.idroidStyle) {
+            drawCornerReticles(canvas, 34f, 34f, CARD_WIDTH - 34f, CARD_HEIGHT - 34f, 44f, primaryArgb, secondaryArgb, 5f)
+        }
+
         // Header strip
         val headerPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
             color = primaryArgb
@@ -165,7 +170,8 @@ object NowPlayingCardRenderer {
             typeface = Typeface.create(Typeface.MONOSPACE, Typeface.BOLD)
             letterSpacing = 0.14f
         }
-        canvas.drawText("WALKMAN // NOW PLAYING", 98f, 122f, headerPaint)
+        val headerTitle = if (palette.idroidStyle) "iDROID // AUDIO LOG" else "WALKMAN // NOW PLAYING"
+        canvas.drawText(headerTitle, 98f, 122f, headerPaint)
 
         val dspModeLabel = if (dspConfig.pureDirectBypass) "PURE DIRECT" else "CUSTOM DSP"
         val badgePaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
@@ -214,6 +220,14 @@ object NowPlayingCardRenderer {
                 strokeWidth = 4f
             }
         )
+        if (palette.idroidStyle) {
+            drawCornerReticles(
+                canvas,
+                artRect.left - 14f, artRect.top - 14f,
+                artRect.right + 14f, artRect.bottom + 14f,
+                32f, primaryArgb, secondaryArgb, 4f
+            )
+        }
 
         // 4. Track Title, Artist & Album (StaticLayout handles RTL/Persian cleanly)
         val textWidth = CARD_WIDTH - 196
@@ -381,7 +395,10 @@ object NowPlayingCardRenderer {
             typeface = Typeface.create(Typeface.MONOSPACE, Typeface.BOLD)
             letterSpacing = 0.12f
         }
-        canvas.drawText("WALKMAN AUDIO ENGINE", 98f, 1272f, footerLeft)
+        canvas.drawText(
+            if (palette.idroidStyle) "MOTHER BASE // iDROID OS" else "WALKMAN AUDIO ENGINE",
+            98f, 1272f, footerLeft
+        )
 
         val footerRight = Paint(Paint.ANTI_ALIAS_FLAG).apply {
             color = mutedArgb
@@ -389,7 +406,10 @@ object NowPlayingCardRenderer {
             typeface = Typeface.create(Typeface.MONOSPACE, Typeface.NORMAL)
             textAlign = Paint.Align.RIGHT
         }
-        canvas.drawText("32-BIT FLOAT DSP // HI-RES TAPE", CARD_WIDTH - 98f, 1272f, footerRight)
+        canvas.drawText(
+            if (palette.idroidStyle) "TAPE LOG // 32-BIT FLOAT DSP" else "32-BIT FLOAT DSP // HI-RES TAPE",
+            CARD_WIDTH - 98f, 1272f, footerRight
+        )
 
         return bmp
     }
@@ -434,5 +454,36 @@ object NowPlayingCardRenderer {
             lineTo(left, bottom - cut)
             close()
         }
+    }
+
+    private fun drawCornerReticles(
+        canvas: Canvas,
+        left: Float,
+        top: Float,
+        right: Float,
+        bottom: Float,
+        length: Float,
+        tlColor: Int,
+        brColor: Int,
+        strokeWidth: Float
+    ) {
+        val p1 = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+            color = tlColor
+            style = Paint.Style.STROKE
+            this.strokeWidth = strokeWidth
+        }
+        val p2 = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+            color = brColor
+            style = Paint.Style.STROKE
+            this.strokeWidth = strokeWidth
+        }
+        canvas.drawLine(left, top, left + length, top, p1)
+        canvas.drawLine(left, top, left, top + length, p1)
+        canvas.drawLine(right - length, top, right, top, p1)
+        canvas.drawLine(right, top, right, top + length, p1)
+        canvas.drawLine(left, bottom - length, left, bottom, p2)
+        canvas.drawLine(left, bottom, left + length, bottom, p2)
+        canvas.drawLine(right - length, bottom, right, bottom, p2)
+        canvas.drawLine(right, bottom - length, right, bottom, p2)
     }
 }

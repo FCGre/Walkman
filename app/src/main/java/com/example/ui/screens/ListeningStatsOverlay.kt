@@ -141,7 +141,11 @@ fun ListeningStatsOverlay(
                                 haptics.confirm()
                                 isSharing = true
                                 scope.launch {
-                                    StatsCardRenderer.renderAndShare(context, summary)
+                                    StatsCardRenderer.renderAndShare(
+                                        context = context,
+                                        summary = summary,
+                                        idroidMode = com.example.ui.theme.NeoThemeState.isIdroidMode
+                                    )
                                     isSharing = false
                                 }
                             }

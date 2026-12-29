@@ -33,12 +33,12 @@ import kotlin.math.sin
  */
 object WalkmanSfxEngine {
 
-    enum class SfxType(val fileName: String, val volume: Float) {
-        PLAY_ENGAGE("sfx_play_engage_v2.wav", 0.96f),
-        STOP_RELEASE("sfx_stop_release_v2.wav", 0.94f),
-        SKIP_NEXT("sfx_skip_next_v2.wav", 0.88f),
-        SKIP_PREV("sfx_skip_prev_v2.wav", 0.88f),
-        SWITCH_CLICK("sfx_switch_click_v2.wav", 0.82f)
+    enum class SfxType(val fileName: String, val idroidFileName: String, val volume: Float) {
+        PLAY_ENGAGE("sfx_play_engage_v2.wav", "sfx_idroid_play_v1.wav", 0.96f),
+        STOP_RELEASE("sfx_stop_release_v2.wav", "sfx_idroid_stop_v1.wav", 0.94f),
+        SKIP_NEXT("sfx_skip_next_v2.wav", "sfx_idroid_next_v1.wav", 0.88f),
+        SKIP_PREV("sfx_skip_prev_v2.wav", "sfx_idroid_prev_v1.wav", 0.88f),
+        SWITCH_CLICK("sfx_switch_click_v2.wav", "sfx_idroid_click_v1.wav", 0.72f)
     }
 
     private const val TAG = "WalkmanSfx"
@@ -58,8 +58,10 @@ object WalkmanSfxEngine {
     private var soundPool: SoundPool? = null
 
     private val soundIds = EnumMap<SfxType, Int>(SfxType::class.java)
-    private val loadedSet = HashSet<Int>(SfxType.entries.size)
+    private val idroidSoundIds = EnumMap<SfxType, Int>(SfxType::class.java)
+    private val loadedSet = HashSet<Int>(SfxType.entries.size * 2)
     private val pcmCache = EnumMap<SfxType, ShortArray>(SfxType::class.java)
+    private val idroidPcmCache = EnumMap<SfxType, ShortArray>(SfxType::class.java)
     private val lock = Any()
 
     fun init(context: Context) {
@@ -99,10 +101,12 @@ object WalkmanSfxEngine {
             val baseDir = runCatching { appContext.noBackupFilesDir }.getOrNull() ?: appContext.filesDir
             val dir = File(baseDir, "walkman_sfx_v2").apply { mkdirs() }
             val loadedMap = EnumMap<SfxType, Int>(SfxType::class.java)
+            val idroidLoadedMap = EnumMap<SfxType, Int>(SfxType::class.java)
             val generatedPcm = EnumMap<SfxType, ShortArray>(SfxType::class.java)
+            val generatedIdroidPcm = EnumMap<SfxType, ShortArray>(SfxType::class.java)
 
             for (type in SfxType.entries) {
-                val pcm = synthesizePcm(type)
+                val pcm = synthesizePcm(type, idroidMode = false)
                 generatedPcm[type] = pcm
                 val wavFile = File(dir, type.fileName)
                 if (!wavFile.exists() || wavFile.length() < 64L) {
@@ -112,14 +116,29 @@ object WalkmanSfxEngine {
                 if (id > 0) {
                     loadedMap[type] = id
                 }
+
+                val iPcm = synthesizePcm(type, idroidMode = true)
+                generatedIdroidPcm[type] = iPcm
+                val iWavFile = File(dir, type.idroidFileName)
+                if (!iWavFile.exists() || iWavFile.length() < 64L) {
+                    writeWavFile(iWavFile, iPcm)
+                }
+                val iId = pool.load(iWavFile.absolutePath, 1)
+                if (iId > 0) {
+                    idroidLoadedMap[type] = iId
+                }
             }
 
             synchronized(lock) {
                 soundPool = pool
                 soundIds.clear()
                 soundIds.putAll(loadedMap)
+                idroidSoundIds.clear()
+                idroidSoundIds.putAll(idroidLoadedMap)
                 pcmCache.clear()
                 pcmCache.putAll(generatedPcm)
+                idroidPcmCache.clear()
+                idroidPcmCache.putAll(generatedIdroidPcm)
             }
         }.onFailure { err ->
             Log.e(TAG, "Failed to initialize WalkmanSfxEngine", err)
@@ -139,8 +158,9 @@ object WalkmanSfxEngine {
 
     fun switchClick() = play(SfxType.SWITCH_CLICK)
 
-    fun play(type: SfxType, forcePreview: Boolean = false) {
+    fun play(type: SfxType, forcePreview: Boolean = false, idroidOverride: Boolean? = null) {
         if (!forcePreview && !AudioEngineBus.mechanicalSfxEnabled) return
+        val useIdroid = idroidOverride ?: AudioEngineBus.idroidSfxMode
 
         val pool: SoundPool?
         val sampleId: Int
@@ -148,9 +168,9 @@ object WalkmanSfxEngine {
         val cachedPcm: ShortArray?
         synchronized(lock) {
             pool = soundPool
-            sampleId = soundIds[type] ?: 0
+            sampleId = (if (useIdroid) idroidSoundIds[type] else soundIds[type]) ?: 0
             ready = sampleId > 0 && sampleId in loadedSet
-            cachedPcm = pcmCache[type]
+            cachedPcm = if (useIdroid) idroidPcmCache[type] else pcmCache[type]
         }
 
         if (pool != null && ready) {
@@ -167,8 +187,10 @@ object WalkmanSfxEngine {
 
         // Immediate non-blocking AudioTrack fallback so first tap or OEM SoundPool quirks still click!
         ioScope.launch {
-            val pcm = cachedPcm ?: synthesizePcm(type).also { generated ->
-                synchronized(lock) { pcmCache[type] = generated }
+            val pcm = cachedPcm ?: synthesizePcm(type, idroidMode = useIdroid).also { generated ->
+                synchronized(lock) {
+                    if (useIdroid) idroidPcmCache[type] = generated else pcmCache[type] = generated
+                }
             }
             playViaStaticAudioTrack(pcm, type.volume)
         }
@@ -212,10 +234,28 @@ object WalkmanSfxEngine {
     }
 
     /**
-     * Synthesizes a 16-bit mono PCM buffer for the requested Walkman mechanical foley event.
+     * Synthesizes a 16-bit mono PCM buffer for the requested Walkman mechanical foley event
+     * or digital MGSV iDroid tactical sonar beep/chirp when [idroidMode] is true.
      * Exposed internally so unit tests can validate waveform generation and envelope bounds.
      */
-    internal fun synthesizePcm(type: SfxType): ShortArray {
+    internal fun synthesizePcm(type: SfxType, idroidMode: Boolean = false): ShortArray {
+        if (idroidMode) {
+            return when (type) {
+                SfxType.PLAY_ENGAGE -> buildIdroidChirpPcm(
+                    f1 = 1180.0, f2 = 1760.0, durationMs = 68, secondOffsetMs = 24
+                )
+                SfxType.STOP_RELEASE -> buildIdroidChirpPcm(
+                    f1 = 1520.0, f2 = 960.0, durationMs = 56, secondOffsetMs = 20
+                )
+                SfxType.SKIP_NEXT -> buildIdroidChirpPcm(
+                    f1 = 1680.0, f2 = 2120.0, durationMs = 46, secondOffsetMs = 17
+                )
+                SfxType.SKIP_PREV -> buildIdroidChirpPcm(
+                    f1 = 1980.0, f2 = 1480.0, durationMs = 46, secondOffsetMs = 17
+                )
+                SfxType.SWITCH_CLICK -> buildIdroidTickPcm()
+            }
+        }
         return when (type) {
             SfxType.PLAY_ENGAGE -> buildPlayEngagePcm()
             SfxType.STOP_RELEASE -> buildStopReleasePcm()
@@ -223,6 +263,60 @@ object WalkmanSfxEngine {
             SfxType.SKIP_PREV -> buildSkipPcm(rising = false)
             SfxType.SWITCH_CLICK -> buildSwitchClickPcm()
         }
+    }
+
+    /**
+     * Crisp dual-tone digital holographic confirmation chirp inspired by MGSV iDroid UI.
+     */
+    private fun buildIdroidChirpPcm(
+        f1: Double,
+        f2: Double,
+        durationMs: Int,
+        secondOffsetMs: Int
+    ): ShortArray {
+        val count = (SAMPLE_RATE * durationMs) / 1000
+        val out = ShortArray(count)
+        val t2Start = secondOffsetMs / 1000f
+        var phase1 = 0.0
+        var phase2 = 0.0
+
+        for (i in 0 until count) {
+            val t = i.toFloat() / SAMPLE_RATE
+            val env1 = (t / 0.0025f).coerceIn(0f, 1f) * exp(-t * 95f)
+            phase1 += 2.0 * PI * f1 / SAMPLE_RATE
+            val p1 = env1 * (0.48f * sin(phase1).toFloat() + 0.14f * sin(phase1 * 2.0).toFloat())
+
+            val dt2 = t - t2Start
+            val p2 = if (dt2 >= 0f) {
+                val env2 = (dt2 / 0.0025f).coerceIn(0f, 1f) * exp(-dt2 * 78f)
+                phase2 += 2.0 * PI * f2 / SAMPLE_RATE
+                env2 * (0.58f * sin(phase2).toFloat() + 0.12f * sin(phase2 * 2.0).toFloat())
+            } else 0f
+
+            val tailFade = ((durationMs / 1000f - t) / 0.006f).coerceIn(0f, 1f)
+            val sample = ((p1 + p2) * tailFade * 0.72f).coerceIn(-0.95f, 0.95f)
+            out[i] = (sample * 32767f).roundToInt().toShort()
+        }
+        return out
+    }
+
+    /**
+     * Ultra-short crisp tactical menu blip for iDroid tab/chip selection.
+     */
+    private fun buildIdroidTickPcm(): ShortArray {
+        val durationMs = 24
+        val count = (SAMPLE_RATE * durationMs) / 1000
+        val out = ShortArray(count)
+        var phase = 0.0
+        for (i in 0 until count) {
+            val t = i.toFloat() / SAMPLE_RATE
+            val attack = (t / 0.0018f).coerceIn(0f, 1f)
+            val decay = exp(-t * 175f)
+            phase += 2.0 * PI * 2280.0 / SAMPLE_RATE
+            val sample = attack * decay * (0.46f * sin(phase).toFloat() + 0.12f * sin(phase * 1.5).toFloat())
+            out[i] = (sample.coerceIn(-0.9f, 0.9f) * 32767f).roundToInt().toShort()
+        }
+        return out
     }
 
     /**

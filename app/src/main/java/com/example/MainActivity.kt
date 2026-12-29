@@ -696,7 +696,8 @@ private fun NeoPlayerApp(
                         secondary = posterSecondary,
                         text = posterText,
                         muted = posterMuted,
-                        border = posterBorder
+                        border = posterBorder,
+                        idroidStyle = uiState.themeMode == com.example.model.NeoThemeMode.IDROID_MGSV
                     )
                     mainScope.launch {
                         val shared = NowPlayingCardRenderer.renderAndSharePoster(
@@ -810,6 +811,9 @@ private fun NeoPlayerApp(
                     chronosActive = dspConfig.chronosActive,
                     oledPureBlack = uiState.oledPureBlack
                 )
+                com.example.ui.components.IdroidBootFlashOverlay(
+                    oledPureBlack = uiState.oledPureBlack
+                )
             }
 
             // Background CRT scanline & slow phosphor sweep sits BEHIND cover art, panels, and buttons
@@ -846,7 +850,12 @@ private fun NeoPlayerApp(
                                 val selected = currentTab == tab
                                 NavigationRailItem(
                                     selected = selected,
-                                    onClick = { currentTab = tab },
+                                    onClick = {
+                                        if (currentTab != tab && isIdroid) {
+                                            com.example.audio.WalkmanSfxEngine.switchClick()
+                                        }
+                                        currentTab = tab
+                                    },
                                     icon = {
                                         Icon(
                                             imageVector = tab.icon,
@@ -941,6 +950,9 @@ private fun NeoPlayerApp(
                                 selectedId = currentTab.route,
                                 onSelect = { id ->
                                     KuroTab.entries.firstOrNull { it.route == id }?.let {
+                                        if (currentTab != it && isIdroid) {
+                                            com.example.audio.WalkmanSfxEngine.switchClick()
+                                        }
                                         currentTab = it
                                     }
                                 },
@@ -1668,10 +1680,16 @@ private fun NeoTabContent(
         enabled = currentTab != KuroTab.DECK && !hasFullScreenOverlay,
         onDismiss = { onNavigateToTab(KuroTab.DECK) }
     ) {
+    val isIdroidTabMode = com.example.ui.theme.NeoThemeState.isIdroidMode
     AnimatedContent(
         targetState = currentTab,
         transitionSpec = {
-            fadeIn(tween(150)) togetherWith fadeOut(tween(110))
+            if (isIdroidTabMode) {
+                (slideInVertically(tween(180)) { it / 16 } + fadeIn(tween(160))) togetherWith
+                    (slideOutVertically(tween(120)) { -it / 24 } + fadeOut(tween(100)))
+            } else {
+                fadeIn(tween(150)) togetherWith fadeOut(tween(110))
+            }
         },
         label = "tab_content"
     ) { tab ->

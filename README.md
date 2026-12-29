@@ -4,7 +4,7 @@
   <h3>Retro-Futuristic Audiophile Music Player for Android</h3>
 
   <p>
-    Custom <strong>32-bit Float DSP</strong> &middot; <strong>7 Live Themes</strong> &middot; <strong>English &amp; فارسی (Pixel Fonts)</strong> &middot; <strong>Tidal / Spotify / iTunes Tag Sync</strong> &middot; Native <strong>FLAC / CUE / M3U8</strong>
+    Custom <strong>32-bit Float DSP</strong> &middot; <strong>8 Live Themes</strong> &middot; <strong>English &amp; فارسی (Pixel Fonts)</strong> &middot; <strong>Tidal / Spotify / iTunes Tag Sync</strong> &middot; Native <strong>FLAC / CUE / M3U8</strong>
   </p>
 
   <p>
@@ -15,7 +15,7 @@
   </p>
   <p>
     <img src="https://img.shields.io/badge/32--Bit%20Float%20DSP-E63946?style=flat-square" alt="32-Bit Float DSP" />
-    <img src="https://img.shields.io/badge/7%20Live%20Themes-FCEE0A?style=flat-square&labelColor=0D111C" alt="7 Live Themes" />
+    <img src="https://img.shields.io/badge/8%20Live%20Themes-5CE4FF?style=flat-square&labelColor=03090E" alt="8 Live Themes" />
     <img src="https://img.shields.io/badge/Bilingual%20EN%20%7C%20FA-00F0FF?style=flat-square&labelColor=0D111C" alt="English and Persian" />
     <img src="https://img.shields.io/badge/MIT-2EA043?style=flat-square&label=License" alt="MIT License" />
   </p>
@@ -69,6 +69,7 @@ Every theme dynamically transforms the entire Deck, backdrop gradient, panels, a
 | **AMOLED Black** | `AMOLED` | Pure `#000000` OLED black for maximum contrast & power saving |
 | **Classic Silver** | `SILVER` | Brushed titanium/aluminum daytime light theme with adaptive system bars |
 | **Cover Neon** | `AUTO` | High-precision 36-hue-bucket palette extracted from cover art (vivid, pastel, jewel, & **Monochrome B&W Noir**) |
+| **iDROID MGSV** | `iDROID` | Cool aqua-cyan (`#5CE4FF`) & ice-blue (`#B8F4FF`) wireframe hologram, radar backdrop, L-shaped targeting reticles, `TAPE XX` logs & digital sonar UI beeps |
 
 ---
 
@@ -181,12 +182,12 @@ Optional persistent release signing secrets (**Settings → Secrets → Actions*
 com.example/
 ├── audio/      32-bit DSP, Biquad EQ, DspResampler, BS2B ITD, LUFS, OutputDeviceProfiler, Media3 Service
 ├── data/       Room + FTS4 DB, FLAC/CUE/LRC parsers, Tidal/Spotify/iTunes & LRCLIB Fetchers, InFileTagWriter, DataStore
-├── model/      Track, Metadata Override, DSP Config, Presets, 7 Theme Modes
+├── model/      Track, Metadata Override, DSP Config, Presets, 8 Theme Modes
 ├── ui/
 │   ├── components/  CyberModalDialog (blurred), Transport & Chronos FX, Lyrics Terminal, HUD
 │   ├── icons/       Custom lightweight WalkmanIcons vector set
 │   ├── screens/     Deck, Vault (FTS4/Tree/Multi-Select), DSP Console, StandBy Desk, Settings (Search), Scope, Car HUD
-│   └── theme/       7-Palette WCAG Theme Engine, Static EN & FA (Hybrid / Pixel / Modern) Fonts
+│   └── theme/       8-Palette WCAG Theme Engine, Static EN & FA (Hybrid / Pixel / Modern) Fonts
 ├── util/       HardwareProfile (ULTRA / BALANCED / ECO), WalkmanCrashReporter
 ├── viewmodel/  StateFlow Deck, WalkmanShuffleEngine, TrackDeletionCoordinator
 └── widget/     4×1 Compact & 4×2 Expanded AppWidgets + Quick Settings Tile

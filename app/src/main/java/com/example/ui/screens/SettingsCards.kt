@@ -327,9 +327,13 @@ internal fun SettingsMechanicalSfxCard(
                     verticalAlignment = Alignment.CenterVertically
                 ) {
                     Text(
-                        text = stringResource(R.string.settings_badge_sfx),
+                        text = if (com.example.ui.theme.NeoThemeState.isIdroidMode) {
+                            stringResource(R.string.sfx_idroid_mode_hint)
+                        } else {
+                            stringResource(R.string.settings_badge_sfx)
+                        },
                         style = MaterialTheme.typography.labelSmall.copy(fontSize = 9.5.sp),
-                        color = MutedSteel,
+                        color = if (com.example.ui.theme.NeoThemeState.isIdroidMode) CyberYellow else MutedSteel,
                         maxLines = 1,
                         softWrap = false
                     )

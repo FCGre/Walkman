@@ -17,9 +17,13 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.widthIn
+import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.FastOutSlowInEasing
+import androidx.compose.animation.core.tween
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.Stable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
@@ -36,6 +40,7 @@ import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.drawOutline
 import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
@@ -44,9 +49,11 @@ import androidx.compose.ui.window.DialogProperties
 import com.example.ui.theme.ChassisDark
 import com.example.ui.theme.CyberYellow
 import com.example.ui.theme.NeonCyan
+import com.example.ui.theme.NeoThemeState
 import com.example.ui.theme.PanelSlate
 import com.example.ui.theme.SteelBorder
 import com.example.ui.theme.VoidBlack
+import com.example.util.HardwareProfile
 
 /**
  * Reference-counted backdrop blur state so opening ANY popup dialog or menu anywhere in Walkman
@@ -121,6 +128,17 @@ fun CyberModalDialog(
             dismissOnClickOutside = true
         )
     ) {
+        val isIdroid = NeoThemeState.isIdroidMode
+        val revealProgress = remember { Animatable(if (isIdroid && HardwareProfile.current.enablePulseAnimations) 0f else 1f) }
+        LaunchedEffect(isIdroid) {
+            if (isIdroid && HardwareProfile.current.enablePulseAnimations) {
+                revealProgress.snapTo(0f)
+                revealProgress.animateTo(1f, tween(durationMillis = 200, easing = FastOutSlowInEasing))
+            } else {
+                revealProgress.snapTo(1f)
+            }
+        }
+
         Box(
             modifier = Modifier
                 .fillMaxSize()
@@ -137,6 +155,14 @@ fun CyberModalDialog(
                 modifier = Modifier
                     .fillMaxWidth()
                     .widthIn(max = maxWidth)
+                    .graphicsLayer {
+                        if (isIdroid) {
+                            val p = revealProgress.value
+                            alpha = p
+                            scaleY = 0.86f + 0.14f * p
+                            scaleX = 0.97f + 0.03f * p
+                        }
+                    }
                     .clip(shape)
                     .background(chassisBg)
                     .drawWithCache {
@@ -147,6 +173,9 @@ fun CyberModalDialog(
                             center = Offset(size.width * 0.5f, 0f),
                             radius = (size.maxDimension * 0.85f).coerceAtLeast(1f)
                         )
+                        val bLen = 14.dp.toPx()
+                        val bInset = 3.dp.toPx()
+                        val bStroke = 2.dp.toPx()
                         onDrawWithContent {
                             drawRect(brush = glowBrush)
                             drawContent()
@@ -155,6 +184,15 @@ fun CyberModalDialog(
                                 color = accentColor.copy(alpha = 0.78f),
                                 style = stroke
                             )
+                            if (isIdroid) {
+                                // Iconic MGSV L-shaped targeting reticles on modal corners
+                                drawLine(secondaryAccent, Offset(bInset, bInset), Offset(bInset + bLen, bInset), bStroke)
+                                drawLine(secondaryAccent, Offset(bInset, bInset), Offset(bInset, bInset + bLen), bStroke)
+                                val brX = size.width - bInset
+                                val brY = size.height - bInset
+                                drawLine(secondaryAccent, Offset(brX - bLen, brY), Offset(brX, brY), bStroke)
+                                drawLine(secondaryAccent, Offset(brX, brY - bLen), Offset(brX, brY), bStroke)
+                            }
                         }
                     }
                     // Prevent clicks inside the dialog surface from dismissing via scrim

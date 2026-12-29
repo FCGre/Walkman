@@ -35,6 +35,7 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CutCornerShape
@@ -891,11 +892,11 @@ fun VaultScreen(
                             ),
                             verticalArrangement = Arrangement.spacedBy(8.dp)
                         ) {
-                            items(
+                            itemsIndexed(
                                 items = displayedTracks,
-                                key = { it.id },
-                                contentType = { "track_row" }
-                            ) { track ->
+                                key = { _, t -> t.id },
+                                contentType = { _, _ -> "track_row" }
+                            ) { idx, track ->
                             val isCurrent = track.id == currentTrackId
                             val isSelected = track.id in selectedTrackIds
                             VaultTrackCard(
@@ -903,6 +904,7 @@ fun VaultScreen(
                                 isCurrent = isCurrent,
                                 isPlaying = isCurrent && isPlaying && !scrolling,
                                 compactWidth = compactWidth,
+                                tapeIndex = idx + 1,
                                 multiSelectMode = multiSelectMode,
                                 isSelected = isSelected,
                                 onClick = {
@@ -2497,6 +2499,7 @@ private fun VaultTrackCard(
     onLongClick: (() -> Unit)? = null,
     onRemoveFromPlaylist: (() -> Unit)? = null,
     onSwipePlayNext: (() -> Unit)? = null,
+    tapeIndex: Int? = null,
     modifier: Modifier = Modifier
 ) {
     val coverSize = if (compactWidth) 44.dp else 50.dp
@@ -2674,6 +2677,12 @@ private fun VaultTrackCard(
                     horizontalArrangement = Arrangement.spacedBy(5.dp),
                     verticalAlignment = Alignment.CenterVertically
                 ) {
+                    if (com.example.ui.theme.NeoThemeState.isIdroidMode && tapeIndex != null) {
+                        CyberBadge(
+                            label = String.format(java.util.Locale.US, "TAPE %02d", tapeIndex.coerceAtMost(999)),
+                            accentColor = NeonCyan
+                        )
+                    }
                     CyberBadge(
                         label = if (track.isCueChapter) "${track.formatLabel} CUE" else track.formatLabel,
                         accentColor = if (track.isLossless) NeonCyan else CyberYellow

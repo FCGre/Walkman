@@ -30,13 +30,14 @@ object StatsCardRenderer {
 
     suspend fun renderAndShare(
         context: Context,
-        summary: StatsSummary
+        summary: StatsSummary,
+        idroidMode: Boolean = false
     ): Boolean {
         val file = withContext(Dispatchers.Default) {
             try {
                 val bmp = Bitmap.createBitmap(CARD_W, CARD_H, Bitmap.Config.ARGB_8888)
                 val canvas = Canvas(bmp)
-                drawCard(canvas, summary)
+                drawCard(canvas, summary, idroidMode = idroidMode)
 
                 val outDir = File(context.cacheDir, "shared_cards").apply { mkdirs() }
                 val target = File(outDir, "walkman_stats_${summary.range.name.lowercase()}.png")
@@ -74,37 +75,80 @@ object StatsCardRenderer {
         }
     }
 
-    internal fun drawCard(canvas: Canvas, summary: StatsSummary) {
+    internal fun drawCard(canvas: Canvas, summary: StatsSummary, idroidMode: Boolean = false) {
+        val bgStart = if (idroidMode) "#03090E" else "#0A0C10"
+        val bgMid = if (idroidMode) "#091A25" else "#111722"
+        val bgEnd = if (idroidMode) "#03090E" else "#08090C"
+        val primaryHex = if (idroidMode) "#5CE4FF" else "#FCEE09"
+        val secondaryHex = if (idroidMode) "#B8F4FF" else "#00F0FF"
+        val tertiaryHex = if (idroidMode) "#5CF2D6" else "#2EF28A"
+        val tileBgHex = if (idroidMode) "#0F2736" else "#181E29"
+        val mutedHex = if (idroidMode) "#7EB5CC" else "#8D99AE"
+        val footerHex = if (idroidMode) "#3F687B" else "#64748B"
+
         val bgPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
             shader = LinearGradient(
                 0f, 0f, CARD_W.toFloat(), CARD_H.toFloat(),
-                intArrayOf(Color.parseColor("#0A0C10"), Color.parseColor("#111722"), Color.parseColor("#08090C")),
+                intArrayOf(Color.parseColor(bgStart), Color.parseColor(bgMid), Color.parseColor(bgEnd)),
                 null,
                 Shader.TileMode.CLAMP
             )
         }
         canvas.drawRect(0f, 0f, CARD_W.toFloat(), CARD_H.toFloat(), bgPaint)
 
+        if (idroidMode) {
+            val gridPaint = Paint().apply {
+                color = Color.parseColor("#2D8AB0")
+                alpha = 34
+                strokeWidth = 1.5f
+            }
+            var gx = 60f
+            while (gx < CARD_W) {
+                canvas.drawLine(gx, 0f, gx, CARD_H.toFloat(), gridPaint)
+                gx += 60f
+            }
+            var gy = 60f
+            while (gy < CARD_H) {
+                canvas.drawLine(0f, gy, CARD_W.toFloat(), gy, gridPaint)
+                gy += 60f
+            }
+        }
+
         val borderPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
             style = Paint.Style.STROKE
-            strokeWidth = 4f
-            color = Color.parseColor("#FCEE09")
+            strokeWidth = if (idroidMode) 3f else 4f
+            color = Color.parseColor(primaryHex)
         }
-        canvas.drawRoundRect(RectF(36f, 36f, CARD_W - 36f, CARD_H - 36f), 28f, 28f, borderPaint)
+        canvas.drawRoundRect(RectF(36f, 36f, CARD_W - 36f, CARD_H - 36f), if (idroidMode) 12f else 28f, if (idroidMode) 12f else 28f, borderPaint)
+
+        if (idroidMode) {
+            val retPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+                style = Paint.Style.STROKE
+                strokeWidth = 5.5f
+                color = Color.parseColor(secondaryHex)
+            }
+            val l = 48f
+            val x0 = 24f; val y0 = 24f; val x1 = CARD_W - 24f; val y1 = CARD_H - 24f
+            canvas.drawLine(x0, y0, x0 + l, y0, retPaint)
+            canvas.drawLine(x0, y0, x0, y0 + l, retPaint)
+            canvas.drawLine(x1 - l, y1, x1, y1, retPaint)
+            canvas.drawLine(x1, y1 - l, x1, y1, retPaint)
+        }
 
         val labelPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-            color = Color.parseColor("#00F0FF")
+            color = Color.parseColor(secondaryHex)
             textSize = 30f
             typeface = Typeface.create(Typeface.MONOSPACE, Typeface.BOLD)
         }
-        canvas.drawText("WALKMAN // TELEMETRY REPORT (${summary.range.label})", 78f, 118f, labelPaint)
+        val headerPrefix = if (idroidMode) "iDROID // TELEMETRY REPORT" else "WALKMAN // TELEMETRY REPORT"
+        canvas.drawText("$headerPrefix (${summary.range.label})", 78f, 118f, labelPaint)
 
         val titlePaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-            color = Color.parseColor("#FCEE09")
+            color = Color.parseColor(primaryHex)
             textSize = 72f
             typeface = Typeface.create(Typeface.SANS_SERIF, Typeface.BOLD)
         }
-        canvas.drawText("LISTENING LOG", 78f, 206f, titlePaint)
+        canvas.drawText(if (idroidMode) "FIELD AUDIO LOG" else "LISTENING LOG", 78f, 206f, titlePaint)
 
         // KPI Tiles
         val kpiValues = listOf(
@@ -112,22 +156,23 @@ object StatsCardRenderer {
             "PLAYS" to summary.totalPlays.toString(),
             "LOSSLESS" to "${summary.losslessPct}%"
         )
-        val kpiColors = listOf("#FCEE09", "#00F0FF", "#2EF28A")
+        val kpiColors = listOf(primaryHex, secondaryHex, tertiaryHex)
         val tileW = 296f
         kpiValues.forEachIndexed { idx, (k, v) ->
             val left = 78f + idx * (tileW + 18f)
             val rect = RectF(left, 250f, left + tileW, 385f)
-            val tileBg = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = Color.parseColor("#181E29") }
+            val tileBg = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = Color.parseColor(tileBgHex) }
             val tileStroke = Paint(Paint.ANTI_ALIAS_FLAG).apply {
                 style = Paint.Style.STROKE
                 strokeWidth = 2.5f
                 color = Color.parseColor(kpiColors[idx])
             }
-            canvas.drawRoundRect(rect, 18f, 18f, tileBg)
-            canvas.drawRoundRect(rect, 18f, 18f, tileStroke)
+            val r = if (idroidMode) 8f else 18f
+            canvas.drawRoundRect(rect, r, r, tileBg)
+            canvas.drawRoundRect(rect, r, r, tileStroke)
 
             val kPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-                color = Color.parseColor("#8D99AE")
+                color = Color.parseColor(mutedHex)
                 textSize = 24f
                 typeface = Typeface.create(Typeface.MONOSPACE, Typeface.BOLD)
             }
@@ -142,17 +187,17 @@ object StatsCardRenderer {
 
         // Top Artists
         val sectionPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-            color = Color.parseColor("#00F0FF")
+            color = Color.parseColor(secondaryHex)
             textSize = 32f
             typeface = Typeface.create(Typeface.MONOSPACE, Typeface.BOLD)
         }
         val rowText = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-            color = Color.parseColor("#F1F5F9")
+            color = Color.parseColor(if (idroidMode) "#E6F9FF" else "#F1F5F9")
             textSize = 34f
             typeface = Typeface.create(Typeface.SANS_SERIF, Typeface.BOLD)
         }
         val rowMeta = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-            color = Color.parseColor("#FCEE09")
+            color = Color.parseColor(primaryHex)
             textSize = 26f
             typeface = Typeface.create(Typeface.MONOSPACE, Typeface.NORMAL)
         }
@@ -187,10 +232,13 @@ object StatsCardRenderer {
         }
 
         val footerPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-            color = Color.parseColor("#64748B")
+            color = Color.parseColor(footerHex)
             textSize = 26f
             typeface = Typeface.create(Typeface.MONOSPACE, Typeface.BOLD)
         }
-        canvas.drawText("WALKMAN AUDIO DECK // v2.0.0", 78f, CARD_H - 72f, footerPaint)
+        canvas.drawText(
+            if (idroidMode) "MOTHER BASE // iDROID v2.0.0" else "WALKMAN AUDIO DECK // v2.0.0",
+            78f, CARD_H - 72f, footerPaint
+        )
     }
 }

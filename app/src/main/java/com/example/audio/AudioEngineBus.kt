@@ -86,6 +86,9 @@ object AudioEngineBus {
     var mechanicalSfxEnabled: Boolean = true
 
     @Volatile
+    var idroidSfxMode: Boolean = false
+
+    @Volatile
     var pauseOnHeadsetDisconnect: Boolean = true
 
     @Volatile
