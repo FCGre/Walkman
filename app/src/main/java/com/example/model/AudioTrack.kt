@@ -106,6 +106,7 @@ enum class NeoThemeMode(val id: String, val label: String, val shortTag: String)
     CRT_PHOSPHOR("crt_phosphor", "CRT PHOSPHOR", "CRT"),
     AMOLED_VOID("amoled_void", "AMOLED BLACK", "AMOLED"),
     CLASSIC_SILVER("classic_silver", "WALKMAN SILVER", "SILVER"),
+    IDROID_MGSV("idroid_mgsv", "iDROID MGSV", "iDROID"),
     DYNAMIC_COVER("dynamic_cover", "COVER NEON", "AUTO");
 
     val isLightTheme: Boolean

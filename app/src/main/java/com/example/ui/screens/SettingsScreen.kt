@@ -10,6 +10,7 @@ import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.appcompat.app.AppCompatDelegate
+import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -406,20 +407,44 @@ fun SettingsScreen(
                                 NeoThemeMode.entries.forEach { mode ->
                                     val selected = mode == themeMode
                                     val chipShape = CutCornerShape(topEnd = 6.dp, bottomStart = 6.dp)
-                                    Box(
+                                    val previewSpec = remember(mode) { com.example.ui.theme.NeoPalettes.resolve(mode, null) }
+                                    Row(
                                         modifier = Modifier
-                                            .height(36.dp)
+                                            .height(38.dp)
                                             .clip(chipShape)
                                             .background(if (selected) CyberYellow else PanelElevated)
-                                            .border(1.dp, if (selected) BoneWhite else SteelBorder, chipShape)
+                                            .border(
+                                                width = if (mode == NeoThemeMode.IDROID_MGSV && !selected) 1.2.dp else 1.dp,
+                                                color = when {
+                                                    selected -> BoneWhite
+                                                    mode == NeoThemeMode.IDROID_MGSV -> previewSpec.cyberYellow.copy(alpha = 0.72f)
+                                                    else -> SteelBorder
+                                                },
+                                                shape = chipShape
+                                            )
                                             .clickable {
                                                 haptics.confirm()
                                                 onSelectThemeMode(mode)
                                             }
-                                            .padding(horizontal = 12.dp)
+                                            .padding(horizontal = 10.dp)
                                             .testTag("theme_mode_${mode.id}"),
-                                        contentAlignment = Alignment.Center
+                                        verticalAlignment = Alignment.CenterVertically,
+                                        horizontalArrangement = Arrangement.spacedBy(5.dp)
                                     ) {
+                                        Box(
+                                            modifier = Modifier
+                                                .size(7.dp)
+                                                .clip(CutCornerShape(2.dp))
+                                                .background(if (selected) VoidBlack else previewSpec.cyberYellow)
+                                        )
+                                        if (mode == NeoThemeMode.IDROID_MGSV) {
+                                            Box(
+                                                modifier = Modifier
+                                                    .size(7.dp)
+                                                    .clip(CutCornerShape(2.dp))
+                                                    .background(previewSpec.neonCyan)
+                                            )
+                                        }
                                         Text(
                                             text = mode.shortTag,
                                             style = MaterialTheme.typography.labelSmall.copy(fontSize = 10.sp),
@@ -427,6 +452,93 @@ fun SettingsScreen(
                                             maxLines = 1,
                                             softWrap = false
                                         )
+                                    }
+                                }
+                            }
+
+                            AnimatedVisibility(visible = themeMode == NeoThemeMode.IDROID_MGSV) {
+                                val idroidShape = CutCornerShape(topEnd = 10.dp, bottomStart = 10.dp)
+                                Column(
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .clip(idroidShape)
+                                        .background(PanelElevated.copy(alpha = 0.85f))
+                                        .border(1.dp, CyberYellow.copy(alpha = 0.65f), idroidShape)
+                                        .padding(10.dp)
+                                        .testTag("idroid_theme_preview_card"),
+                                    verticalArrangement = Arrangement.spacedBy(8.dp)
+                                ) {
+                                    Row(
+                                        modifier = Modifier.fillMaxWidth(),
+                                        verticalAlignment = Alignment.CenterVertically,
+                                        horizontalArrangement = Arrangement.spacedBy(10.dp)
+                                    ) {
+                                        com.example.ui.components.IdroidDiamondCrest(
+                                            primaryColor = CyberYellow,
+                                            accentColor = NeonCyan,
+                                            modifier = Modifier.size(34.dp)
+                                        )
+                                        Column(modifier = Modifier.weight(1f)) {
+                                            Text(
+                                                text = stringResource(R.string.theme_idroid_badge),
+                                                style = MaterialTheme.typography.labelSmall.copy(fontSize = 9.sp, letterSpacing = 1.2.sp),
+                                                color = NeonCyan,
+                                                maxLines = 1,
+                                                overflow = TextOverflow.Ellipsis
+                                            )
+                                            Text(
+                                                text = stringResource(R.string.theme_idroid_title),
+                                                style = MaterialTheme.typography.titleSmall,
+                                                color = CyberYellow,
+                                                maxLines = 1,
+                                                overflow = TextOverflow.Ellipsis
+                                            )
+                                            Text(
+                                                text = stringResource(R.string.theme_idroid_desc),
+                                                style = MaterialTheme.typography.bodySmall.copy(fontSize = 10.5.sp),
+                                                color = MutedSteel,
+                                                maxLines = 2,
+                                                overflow = TextOverflow.Ellipsis
+                                            )
+                                        }
+                                    }
+                                    Row(
+                                        modifier = Modifier.fillMaxWidth(),
+                                        horizontalArrangement = Arrangement.spacedBy(6.dp)
+                                    ) {
+                                        val swatches = listOf(
+                                            stringResource(R.string.theme_idroid_swatch_holo) to CyberYellow,
+                                            stringResource(R.string.theme_idroid_swatch_dd) to NeonCyan,
+                                            stringResource(R.string.theme_idroid_swatch_alert) to KatanaCrimson,
+                                            stringResource(R.string.theme_idroid_swatch_rank) to SignalGreen
+                                        )
+                                        swatches.forEach { (label, color) ->
+                                            val swShape = CutCornerShape(4.dp)
+                                            Row(
+                                                modifier = Modifier
+                                                    .weight(1f)
+                                                    .clip(swShape)
+                                                    .background(VoidBlack.copy(alpha = 0.6f))
+                                                    .border(0.8.dp, color.copy(alpha = 0.65f), swShape)
+                                                    .padding(horizontal = 5.dp, vertical = 4.dp),
+                                                verticalAlignment = Alignment.CenterVertically,
+                                                horizontalArrangement = Arrangement.spacedBy(4.dp)
+                                            ) {
+                                                Box(
+                                                    modifier = Modifier
+                                                        .size(8.dp)
+                                                        .clip(CutCornerShape(2.dp))
+                                                        .background(color)
+                                                )
+                                                Text(
+                                                    text = label,
+                                                    style = MaterialTheme.typography.labelSmall.copy(fontSize = 8.sp),
+                                                    color = BoneWhite,
+                                                    maxLines = 1,
+                                                    overflow = TextOverflow.Ellipsis
+                                                )
+                                            }
+                                        }
                                     }
                                 }
                             }

@@ -153,6 +153,29 @@ object NeoPalettes {
         dimSteel = Color(0xFF6B798F)
     )
 
+    // 7. iDROID MGSV (Metal Gear Solid V: The Phantom Pain Holographic Tactical OS)
+    // Iconic holographic aqua-cyan projection paired with Diamond Dogs tactical gold-amber
+    // over deep oceanic Mother Base midnight surfaces.
+    val IdroidMgsv = NeoThemeSpec(
+        voidBlack = Color(0xFF040B10),
+        chassisDark = Color(0xFF07131B),
+        panelSlate = Color(0xFF0B1D28),
+        panelElevated = Color(0xFF112A3A),
+        steelBorder = Color(0xFF1D4C64),
+        steelBorderBright = Color(0xFF3393BC),
+        cyberYellow = Color(0xFF5FE2FF),      // Primary: iDroid Holographic Aqua-Cyan
+        cyberYellowDim = Color(0xFF155166),
+        neonCyan = Color(0xFFF5B82E),         // Secondary: Diamond Dogs Gold-Amber
+        neonCyanDim = Color(0xFF6E4E0D),
+        katanaCrimson = Color(0xFFFF4B2B),    // Alert / Combat Status Vermilion
+        katanaCrimsonDim = Color(0xFF6E1C0E),
+        phosphorAmber = Color(0xFFFFC947),    // Objective Marker Amber
+        signalGreen = Color(0xFF66F5A8),      // S-Rank / Intel Verified Mint
+        boneWhite = Color(0xFFE6F7FF),        // Cold Hologram Ice-White
+        mutedSteel = Color(0xFF7FB0C7),       // Tactical Readout Blue-Gray
+        dimSteel = Color(0xFF416678)          // Subdued Crosshair Slate
+    )
+
     fun resolve(
         mode: NeoThemeMode,
         extracted: ExtractedNeonColors?,
@@ -165,6 +188,7 @@ object NeoPalettes {
             NeoThemeMode.CRT_PHOSPHOR -> CrtPhosphor
             NeoThemeMode.AMOLED_VOID -> AmoledVoid
             NeoThemeMode.CLASSIC_SILVER -> ClassicSilver
+            NeoThemeMode.IDROID_MGSV -> IdroidMgsv
             NeoThemeMode.DYNAMIC_COVER -> {
                 when {
                     extracted == null -> ReplacedEmber
@@ -297,6 +321,7 @@ object NeoThemeState {
     var boneWhite by mutableStateOf(NeoPalettes.ReplacedEmber.boneWhite)
     var mutedSteel by mutableStateOf(NeoPalettes.ReplacedEmber.mutedSteel)
     var dimSteel by mutableStateOf(NeoPalettes.ReplacedEmber.dimSteel)
+    var isIdroidMode by mutableStateOf(false)
 }
 
 val VoidBlack: Color get() = NeoThemeState.voidBlack

@@ -77,9 +77,11 @@ import com.example.ui.theme.DimSteel
 import com.example.ui.theme.KatanaCrimson
 import com.example.ui.theme.MutedSteel
 import com.example.ui.theme.NeonCyan
+import com.example.ui.theme.NeoThemeState
 import com.example.ui.theme.PanelElevated
 import com.example.ui.theme.PanelSlate
 import com.example.ui.theme.SteelBorder
+import com.example.ui.theme.SteelBorderBright
 import com.example.ui.theme.VoidBlack
 import com.example.util.HardwareProfile
 import kotlinx.coroutines.delay
@@ -153,6 +155,12 @@ fun CyberPanel(
                 val outline = shape.createOutline(size, layoutDirection, this)
                 val strokeW = (if (allowPulse) 1.4.dp else 1.dp).toPx()
                 val strokeStyle = Stroke(width = strokeW)
+                val bracketLen = 10.dp.toPx()
+                val bracketStroke = 1.6.dp.toPx()
+                val inset = 2.dp.toPx()
+                val topSheenBrush = Brush.horizontalGradient(
+                    colors = listOf(Color.Transparent, CyberYellow.copy(alpha = 0.42f), NeonCyan.copy(alpha = 0.25f), Color.Transparent)
+                )
                 onDrawWithContent {
                     drawContent()
                     val alpha = (if (allowPulse) (pulseState?.value ?: 1f) else 1f).coerceIn(0f, 1f)
@@ -161,6 +169,26 @@ fun CyberPanel(
                         color = borderColor.copy(alpha = borderColor.alpha * alpha),
                         style = strokeStyle
                     )
+                    if (NeoThemeState.isIdroidMode) {
+                        // Subtle holographic projection sheen along top edge
+                        drawLine(
+                            brush = topSheenBrush,
+                            start = Offset(bracketLen, 0.8.dp.toPx()),
+                            end = Offset((size.width - cutSize.toPx()).coerceAtLeast(bracketLen), 0.8.dp.toPx()),
+                            strokeWidth = 1.2.dp.toPx()
+                        )
+                        // Iconic MGSV L-shaped targeting corner reticles (top-left & bottom-right)
+                        val reticleCyan = SteelBorderBright.copy(alpha = 0.92f * alpha)
+                        val reticleGold = NeonCyan.copy(alpha = 0.85f * alpha)
+                        // Top-left L bracket
+                        drawLine(reticleCyan, Offset(inset, inset), Offset(inset + bracketLen, inset), bracketStroke)
+                        drawLine(reticleCyan, Offset(inset, inset), Offset(inset, inset + bracketLen), bracketStroke)
+                        // Bottom-right L bracket (Diamond Dogs gold accent)
+                        val brX = size.width - inset
+                        val brY = size.height - inset
+                        drawLine(reticleGold, Offset(brX - bracketLen, brY), Offset(brX, brY), bracketStroke)
+                        drawLine(reticleGold, Offset(brX, brY - bracketLen), Offset(brX, brY), bracketStroke)
+                    }
                 }
             },
         content = content

@@ -45,3 +45,4 @@ HSPLcom/example/data/DuplicateTrackFinder;->**(**)**
 HSPLcom/example/data/DspPresetCodec;->**(**)**
 HSPLcom/example/data/ListeningStatsCalculator;->**(**)**
 HSPLcom/example/ui/components/StatsCardRenderer;->**(**)**
+HSPLcom/example/ui/components/IdroidHologramBackdropKt;->**(**)**

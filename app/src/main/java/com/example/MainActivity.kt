@@ -738,11 +738,13 @@ private fun NeoPlayerApp(
             )
         val isAmoled = uiState.themeMode == com.example.model.NeoThemeMode.AMOLED_VOID
         val isCyberpunk = uiState.themeMode == com.example.model.NeoThemeMode.CYBERPUNK
+        val isIdroid = uiState.themeMode == com.example.model.NeoThemeMode.IDROID_MGSV
         val targetTopGlow = when {
             uiState.themeMode.isLightTheme -> ChassisDark
             uiState.oledPureBlack -> VoidBlack
             dspConfig.chronosActive -> KatanaCrimson.copy(alpha = if (isAmoled) 0.14f else 0.24f)
             isAmoled -> CyberYellow.copy(alpha = 0.08f)
+            isIdroid -> CyberYellow.copy(alpha = 0.16f)
             isCyberpunk -> CyberYellow.copy(alpha = 0.16f)
             else -> CyberYellow.copy(alpha = 0.18f)
         }
@@ -751,6 +753,7 @@ private fun NeoPlayerApp(
             uiState.oledPureBlack -> VoidBlack
             dspConfig.chronosActive -> CyberYellow.copy(alpha = 0.06f)
             isAmoled -> VoidBlack
+            isIdroid -> androidx.compose.ui.graphics.Color(0xFF0A2230)
             isCyberpunk -> NeonCyan.copy(alpha = 0.13f)
             else -> NeonCyan.copy(alpha = 0.07f)
         }
@@ -801,6 +804,14 @@ private fun NeoPlayerApp(
                 .fillMaxSize()
                 .background(rootBackdropBrush)
         ) {
+            // MGSV iDroid Holographic Tactical Projection Backdrop (active ONLY in IDROID_MGSV mode)
+            if (isIdroid) {
+                com.example.ui.components.IdroidHologramBackdrop(
+                    chronosActive = dspConfig.chronosActive,
+                    oledPureBlack = uiState.oledPureBlack
+                )
+            }
+
             // Background CRT scanline & slow phosphor sweep sits BEHIND cover art, panels, and buttons
             if (uiState.crtScanlinesEnabled) {
                 CrtScanlineOverlay(

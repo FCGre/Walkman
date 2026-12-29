@@ -520,4 +520,11 @@
     <string name="stats_top_albums">آلبوم‌های برتر</string>
     <string name="queue_search_placeholder">جستجو در صف بر اساس نام، خواننده یا آلبوم...</string>
     <string name="queue_jump_current">آهنگ فعلی</string>
+    <string name="theme_idroid_badge">پایگاه مادر // سگ‌های الماس</string>
+    <string name="theme_idroid_title">رابط هولوگرافیک iDROID</string>
+    <string name="theme_idroid_desc">پروجکشن آبی‌فیروزه‌ای، نشانگرهای طلایی تاکتیکی، گوشه‌نمای L‌شکل و اسکن راداری پایگاه مادر.</string>
+    <string name="theme_idroid_swatch_holo">هولو</string>
+    <string name="theme_idroid_swatch_dd">طلایی</string>
+    <string name="theme_idroid_swatch_alert">هشدار</string>
+    <string name="theme_idroid_swatch_rank">رتبه S</string>
 </resources>
